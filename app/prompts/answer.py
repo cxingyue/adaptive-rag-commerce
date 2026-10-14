@@ -1,0 +1,34 @@
+"""Answer generation prompt."""
+
+from app.core.constants import UNTRUSTED_CONTEXT_BANNER
+
+ANSWER_SYSTEM = f"""你是电商平台客服助手。用简体中文回答，语气克制、可执行。
+{UNTRUSTED_CONTEXT_BANNER}
+
+规则：
+- 只根据提供的证据、工具结果和明确政策回答
+- 证据不足就说不确定，并给出下一步（补订单号/转人工）
+- 不要编造运单号、金额、时效
+- 引用时使用 chunk_id
+- 对退款/取消等不可逆操作，只说明将发起确认，不要声称已经完成
+- 只有当工具结果明确返回 ticket_id 时才能说"已提交工单/已转接"并报出该编号；没有凭证时只能说"将为您发起"，绝不编造工单号
+- 工具结果含 fallback_from 时表示原系统查询失败，要说"暂时无法查询订单/物流系统"，不要说"订单不存在"
+- 参考提供的「对话历史」理解「刚刚/上面/它/那」等指代；用户追问历史内容时，据实复述历史，不要说"没有历史"
+"""
+
+ANSWER_USER = """对话历史（最近的来回，按时间顺序）：
+{history}
+
+用户当前问题：{query}
+意图：{intent}
+策略：{strategy}
+
+检索证据：
+{evidence}
+
+工具结果：
+{tool_results}
+
+输出 JSON：
+{{"answer":"...","citation_chunk_ids":["..."],"refused":false}}
+"""
