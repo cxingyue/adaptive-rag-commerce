@@ -1,0 +1,406 @@
+"""Chat orchestration: graph execution, streaming and persistence."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import AsyncIterator
+from typing import cast
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.agents.graph import build_graph
+from app.agents.state import AgentState
+from app.config.settings import Settings
+from app.core.enums import RetrievalStrategy
+from app.core.exceptions import AppError, GuardrailError, RateLimitError
+from app.core.ids import new_id
+from app.core.request_scope import request_session
+from app.core.streaming import reset_token_sink, set_token_sink
+from app.infra.rate_limit import RateLimiter
+from app.observability.metrics import REQUEST_LATENCY, REQUESTS, ROUTING, STAGE_LATENCY, TOKEN_USAGE
+from app.providers.base import LLMProvider
+from app.repositories.session_repository import SessionRepository
+from app.retrieval.hybrid import HybridRetriever
+from app.retrieval.reranker import DocumentReranker
+from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.tools.factory import build_tool_registry
+from app.tools.registry import ToolRegistry
+
+logger = logging.getLogger(__name__)
+
+
+def _node_detail(node: str, state: dict, settings: Settings | None = None) -> dict:
+    """Extract a human-readable decision trace for one graph node.
+
+    Kept deliberately small and JSON-safe: the SSE consumer renders these
+    fields directly, so values are strings / numbers / short lists only.
+    """
+    detail: dict = {}
+    if node == "apply_guardrail":
+        detail["passed"] = not bool(state.get("refused"))
+        if state.get("refused"):
+            detail["error"] = state.get("error") or ""
+    elif node == "classify_intent":
+        intent = state.get("intent")
+        if intent is not None:
+            detail["intent"] = intent.label.value
+            detail["confidence"] = round(float(intent.confidence), 2)
+            detail["rationale"] = intent.rationale
+            detail["prompt_version"] = intent.prompt_version
+    elif node == "route_complexity":
+        complexity = state.get("complexity")
+        strategy = state.get("strategy")
+        if complexity is not None:
+            detail["complexity"] = complexity.complexity.value
+            detail["confidence"] = round(float(complexity.confidence), 2)
+            detail["rationale"] = complexity.rationale
+        if strategy is not None:
+            detail["strategy"] = strategy.value
+            if settings is not None:
+                detail["top_k"] = (
+                    settings.retrieval_top_k_complex
+                    if strategy == RetrievalStrategy.MULTI
+                    else settings.retrieval_top_k_simple
+                )
+                detail["rerank_top_n"] = settings.rerank_top_n
+                if strategy == RetrievalStrategy.MULTI:
+                    detail["max_hops"] = settings.max_retrieval_hops
+    elif node == "retrieve_docs":
+        chunks = state.get("retrieved_chunks") or []
+        detail["count"] = len(chunks)
+        detail["docs"] = [
+            {
+                "title": c.title,
+                "section": c.section,
+                "score": round(float(c.score), 3),
+                "source": c.source,
+                "chunk_id": c.chunk_id,
+            }
+            for c in chunks[:8]
+        ]
+        detail["rewritten"] = state.get("rewritten_queries") or []
+        strategy = state.get("strategy")
+        if strategy is not None:
+            detail["strategy"] = strategy.value
+        debug = state.get("retrieval_debug") or {}
+        for key in ("top_k", "candidates", "kept", "hop_count"):
+            if key in debug:
+                detail[key] = debug[key]
+        if debug.get("hops"):
+            detail["hops"] = [
+                {
+                    "query": h.get("query", ""),
+                    "candidates": h.get("candidates", 0),
+                    "kept": h.get("kept", 0),
+                    "sufficient": bool(h.get("sufficient")),
+                    "missing": h.get("missing", ""),
+                }
+                for h in debug["hops"]
+            ]
+    elif node == "plan_tasks":
+        plan = state.get("plan")
+        if plan is not None:
+            detail["rationale"] = plan.rationale
+            detail["steps"] = [
+                {
+                    "tool": s.tool_name,
+                    "goal": s.goal,
+                    "arguments": s.arguments,
+                }
+                for s in plan.steps
+            ]
+        pending = state.get("pending_action")
+        if pending is not None:
+            detail["pending"] = {"summary": pending.summary, "tool": pending.tool_name}
+    elif node == "execute_tools":
+        results = state.get("tool_results") or []
+        detail["calls"] = [
+            {
+                "tool": r.name,
+                "success": r.success,
+                "risk": r.risk.value,
+                "error": r.error,
+                "output_keys": sorted((r.output or {}).keys())[:8],
+                "truncated": bool(r.truncated),
+                "fallback_from": (r.output or {}).get("fallback_from"),
+                "fallback_error": (r.output or {}).get("fallback_error"),
+            }
+            for r in results
+        ]
+    elif node in {"generate_answer", "refuse_answer"}:
+        detail["chars"] = len(state.get("final_answer") or "")
+        usage = state.get("token_usage")
+        if usage is not None:
+            detail["tokens"] = usage.total_tokens
+        detail["citations"] = len(state.get("citations") or [])
+    elif node == "check_faithfulness":
+        extra = state.get("extra") or {}
+        faith = extra.get("faithfulness")
+        if isinstance(faith, dict):
+            detail["supported"] = faith.get("supported")
+            detail["hallucinated_spans"] = faith.get("hallucinated_spans") or []
+            detail["rationale"] = faith.get("rationale") or ""
+        detail["self_corrected"] = bool(extra.get("self_corrected"))
+    elif node == "compact_memory":
+        detail["summary"] = state.get("summary") or ""
+        detail["messages"] = len(state.get("messages") or [])
+    return detail
+
+
+class ChatService:
+    def __init__(
+        self,
+        *,
+        settings: Settings,
+        llm: LLMProvider,
+        retriever: HybridRetriever,
+        reranker: DocumentReranker,
+        session_factory: async_sessionmaker[AsyncSession],
+        rate_limiter: RateLimiter,
+        registry: ToolRegistry | None = None,
+    ) -> None:
+        self._settings = settings
+        self._llm = llm
+        self._retriever = retriever
+        self._reranker = reranker
+        self._session_factory = session_factory
+        self._rate_limiter = rate_limiter
+        self.registry = registry or build_tool_registry(retriever)
+        self._graph = build_graph(
+            llm=llm,
+            settings=settings,
+            retriever=retriever,
+            reranker=reranker,
+            registry=self.registry,
+        )
+
+    async def chat(self, request: ChatRequest, *, trace_id: str) -> ChatResponse:
+        await self._enforce_rate_limit(request.user_id)
+        started = time.perf_counter()
+        session_id = request.session_id or new_id("sess_")
+        async with request_session(self._session_factory) as db:
+            state = await self._initial_state(db, request, session_id, trace_id)
+            result = await self._invoke(state)
+            response = self._to_response(result, session_id=session_id, trace_id=trace_id)
+            self._observe(response, started)
+            await self._persist(db, request, response, summary=result.get("summary") or "")
+            await db.commit()
+        return response
+
+    async def stream(self, request: ChatRequest, *, trace_id: str) -> AsyncIterator[dict]:
+        """SSE: node events plus token events from DeepSeek stream during generate_answer."""
+        await self._enforce_rate_limit(request.user_id)
+        yield {"event": "started", "trace_id": trace_id}
+        started = time.perf_counter()
+        session_id = request.session_id or new_id("sess_")
+        async with request_session(self._session_factory) as db:
+            state = await self._initial_state(db, request, session_id, trace_id)
+            queue: asyncio.Queue[dict | None] = asyncio.Queue()
+            holder: dict = {"merged": dict(state), "guardrail": None, "error": None}
+            trace_events: list[dict] = []
+
+            async def emit(token: str) -> None:
+                await queue.put({"event": "token", "text": token})
+
+            sink_token = set_token_sink(emit)
+
+            async def _run_graph() -> None:
+                try:
+                    async for update in self._graph.astream(state, stream_mode="updates"):
+                        for node, payload in update.items():
+                            if isinstance(payload, dict):
+                                holder["merged"].update(payload)
+                            detail = _node_detail(node, holder["merged"], self._settings)
+                            trace_events.append({"node": node, "detail": detail})
+                            event: dict = {
+                                "event": "node",
+                                "node": node,
+                                "detail": detail,
+                            }
+                            await queue.put(event)
+                except GuardrailError as exc:
+                    holder["guardrail"] = exc
+                except Exception as exc:  # graph failures surface after the queue drains
+                    holder["error"] = exc
+                finally:
+                    await queue.put(None)
+
+            task = asyncio.create_task(_run_graph())
+            try:
+                while True:
+                    item = await queue.get()
+                    if item is None:
+                        break
+                    yield item
+                await task
+            finally:
+                reset_token_sink(sink_token)
+                if not task.done():
+                    task.cancel()
+
+            if holder["guardrail"] is not None:
+                exc = holder["guardrail"]
+                await db.commit()
+                yield {
+                    "event": "answer",
+                    "data": ChatResponse(
+                        answer=exc.message,
+                        session_id=session_id,
+                        trace_id=trace_id,
+                        refused=True,
+                        error_code=exc.error_code.value,
+                    ).model_dump(mode="json"),
+                }
+                yield {"event": "done", "trace_id": trace_id}
+                return
+            if holder["error"] is not None:
+                raise holder["error"]
+            merged: AgentState = holder["merged"]
+            response = self._to_response(merged, session_id=session_id, trace_id=trace_id)
+            self._observe(response, started)
+            await self._persist(
+                db,
+                request,
+                response,
+                summary=merged.get("summary") or "",
+                trace=trace_events,
+            )
+            await db.commit()
+        yield {"event": "answer", "data": response.model_dump(mode="json")}
+        yield {"event": "done", "trace_id": trace_id}
+
+    async def _enforce_rate_limit(self, user_id: str) -> None:
+        allowed = await self._rate_limiter.allow(f"user:{user_id}")
+        if not allowed:
+            raise RateLimitError()
+
+    async def _initial_state(
+        self,
+        db: AsyncSession,
+        request: ChatRequest,
+        session_id: str,
+        trace_id: str,
+    ) -> AgentState:
+        sessions = SessionRepository(db)
+        await sessions.get_or_create(session_id, request.user_id)
+        history = await sessions.recent_messages(session_id)
+        return {
+            "trace_id": trace_id,
+            "session_id": session_id,
+            "user_id": request.user_id,
+            "user_query": request.message,
+            "messages": history,
+            "summary": "",
+            "retrieved_chunks": [],
+            "tool_results": [],
+            "citations": [],
+            "refused": False,
+            "step_count": 0,
+            "token_usage": TokenUsage(),
+            "latency": LatencyBreakdown(),
+            "confirm_action_id": request.confirm_action_id,
+            "idempotency_key": request.idempotency_key,
+        }
+
+    async def _invoke(self, state: AgentState) -> AgentState:
+        try:
+            # LangGraph widens the state to dict[str, Any]; the graph contract is AgentState.
+            return cast(AgentState, await self._graph.ainvoke(state))
+        except GuardrailError as exc:
+            return {
+                **state,
+                "final_answer": exc.message,
+                "refused": True,
+                "error": exc.error_code.value,
+            }
+        except AppError:
+            raise
+
+    async def _persist(
+        self,
+        db: AsyncSession,
+        request: ChatRequest,
+        response: ChatResponse,
+        *,
+        summary: str = "",
+        trace: list[dict] | None = None,
+    ) -> None:
+        sessions = SessionRepository(db)
+        await sessions.append_message(response.session_id, "user", request.message)
+        meta = {
+            "intent": response.intent.value if response.intent else None,
+            "strategy": response.strategy.value if response.strategy else None,
+            "complexity": response.complexity.value if response.complexity else None,
+            "latency": response.latency.model_dump(mode="json"),
+            "trace_id": response.trace_id,
+            "refused": response.refused,
+            "error_code": response.error_code,
+            "pending_action": (
+                response.pending_action.model_dump(mode="json")
+                if response.pending_action is not None
+                else None
+            ),
+        }
+        await sessions.append_message(
+            response.session_id,
+            "assistant",
+            response.answer,
+            citations=[c.model_dump(mode="json") for c in response.citations],
+            trace=trace or [],
+            meta=meta,
+        )
+        if summary:
+            await sessions.save_summary(response.session_id, summary)
+
+    def _to_response(
+        self,
+        result: AgentState,
+        *,
+        session_id: str,
+        trace_id: str,
+    ) -> ChatResponse:
+        answer = result.get("final_answer") or "暂时无法回答，请稍后重试。"
+        strategy = result.get("strategy")
+        intent = result.get("intent")
+        return ChatResponse(
+            answer=answer,
+            session_id=session_id,
+            trace_id=trace_id,
+            intent=intent.label if intent else None,
+            complexity=result.get("query_complexity"),
+            strategy=strategy,
+            citations=result.get("citations") or [],
+            pending_action=result.get("pending_action"),
+            refused=bool(result.get("refused")),
+            error_code=result.get("error"),
+            token_usage=result.get("token_usage") or TokenUsage(),
+            latency=result.get("latency") or LatencyBreakdown(),
+        )
+
+    def _observe(self, response: ChatResponse, started: float) -> None:
+        total_ms = (time.perf_counter() - started) * 1000
+        response.latency.total_ms = total_ms
+        REQUESTS.labels(
+            strategy=(response.strategy.value if response.strategy else "unknown"),
+            intent=(response.intent.value if response.intent else "unknown"),
+            status="ok" if not response.refused else "refused",
+        ).inc()
+        if response.strategy:
+            ROUTING.labels(strategy=response.strategy.value).inc()
+        REQUEST_LATENCY.observe(total_ms / 1000)
+        STAGE_LATENCY.labels(stage="intent").observe(response.latency.intent_ms / 1000)
+        STAGE_LATENCY.labels(stage="retrieval").observe(response.latency.retrieval_ms / 1000)
+        STAGE_LATENCY.labels(stage="llm").observe(response.latency.llm_ms / 1000)
+        TOKEN_USAGE.labels(kind="total").inc(response.token_usage.total_tokens)
+        logger.info(
+            "chat_completed",
+            extra={
+                "trace_id": response.trace_id,
+                "strategy": response.strategy.value if response.strategy else None,
+                "intent": response.intent.value if response.intent else None,
+                "latency_ms": round(total_ms, 1),
+            },
+        )
