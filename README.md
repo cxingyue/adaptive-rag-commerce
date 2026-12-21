@@ -20,6 +20,7 @@
 </p>
 
 <p align="center">
+  <a href="#界面预览">界面预览</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#系统架构">系统架构</a> ·
   <a href="#实测结果">实测结果</a> ·
@@ -39,6 +40,12 @@
 因此这个仓库的重点不在「用了 RAG」，而在**把 RAG 做成一件可控的工程**。检索策略是一个枚举而不是散落的 `if`，路由可以单独测试；每一次外部调用都有超时和退避，并且区分「业务失败」与「系统失败」；写操作默认不执行，必须先返回 `pending_action` 等待人工确认；会话上下文有明确预算，超阈值时分级压缩；所有对外承诺的数字都来自仓库里的离线评测脚本，而不是手写的估算。
 
 这个仓库里的每一条能力声明都能在代码里找到对应实现，README 只写仓库真实存在的行为。
+
+## 界面预览
+
+Web 界面把一次请求的四个关键面同时摊开：左侧是历史会话，中间是回答与可点击的引用来源，右侧是逐步展开的执行轨迹，最右是点开引用后看到的文档原文。路由决策、召回文档、精排分数、工具参数与耗时每一步都可在界面上回看。
+
+![Adaptive-RAG Web 界面：历史会话、回答与引用、执行轨迹、文档原文四栏](assets/app-screenshot.png)
 
 ## 为什么不是「一次向量检索」
 
@@ -71,39 +78,73 @@
 
 ## 系统架构
 
-请求从 HTTP 进入后，依次经过护栏、意图识别、复杂度评分与自适应路由，再由检索或工具链路产出答案：
+系统按职责分为五层，依赖自上而下单向流动。每一层都可以独立替换：换协议只动接入层，换模型只动 Provider，换检索实现不改图节点名。
 
 ```mermaid
-flowchart TD
-    Q([用户问题]) --> G["护栏：注入 / 边界检测"]
-    G -->|"越界"| RF([REFUSE 拒答])
-    G --> INT["意图识别 → 复杂度评分 0.0 - 1.0"]
-    INT --> R{"自适应路由"}
-    R -->|"低"| D["DIRECT 直答"]
-    R -->|"中"| S["SINGLE 单跳"]
-    R -->|"高"| M["MULTI 多跳"]
-    R -->|"需业务动作"| A["AGENT 工具"]
-    S --> HY["Hybrid 检索<br/>BM25 + 向量 → RRF 融合 → Cross-Encoder 精排"]
-    M --> HY
-    A --> EX["工具执行<br/>权限 / 幂等 / HITL"]
-    D --> GEN["生成"]
-    HY --> GEN
-    EX --> GEN
-    GEN --> FA{"忠实度检查"}
-    FA -->|"有依据"| OUT([回答 + citations])
-    FA -->|"无依据"| SC["自纠错重试"]
-    SC --> OUT
-    SC --> RF
-    OUT --> MEM["记忆压缩"]
+flowchart TB
+    subgraph L1["① 接入层 · app/api · app/web · app/cli · app/mcp"]
+        direction LR
+        UI["Web 界面"] --> API["FastAPI<br/>REST / SSE 流式"]
+        CLI["CLI / MCP"] --> API
+    end
+
+    subgraph L2["② 编排层 · app/services"]
+        CS["ChatService<br/>会话编排 · 依赖注入 · 超时退避"]
+    end
+
+    subgraph L3["③ 决策层 · LangGraph 10 节点 · app/agents/graph.py"]
+        direction TB
+        G1["apply_guardrail<br/>注入 / 边界"] --> G2["classify_intent<br/>14 类意图"]
+        G2 --> G3["route_complexity<br/>complexity · strategy · confidence"]
+        G3 --> G4["retrieve_docs"]
+        G3 --> G5["plan_tasks"]
+        G3 --> G6["refuse_answer"]
+        G5 --> G7["execute_tools"]
+        G4 --> G8["generate_answer"]
+        G7 --> G8
+        G8 --> G9["check_faithfulness"]
+        G6 --> G9
+        G9 --> G10["compact_memory"]
+    end
+
+    subgraph L4["④ 能力层 · app/retrieval · app/tools · app/guardrails · app/memory"]
+        direction LR
+        HY["Hybrid 检索<br/>BM25 + 向量 → RRF → 精排"]
+        SR["Self-RAG<br/>改写 · 多跳 · 自纠错"]
+        TL["业务工具<br/>权限 · 幂等 · HITL"]
+        GD["护栏<br/>忠实度 · 幻觉校验"]
+        MM["会话记忆<br/>128k 预算 · 三级压缩"]
+    end
+
+    subgraph L5["⑤ 基础设施层 · app/providers · app/repositories · app/observability"]
+        direction LR
+        PR["Provider<br/>LLM · Embedding · Rerank"]
+        RP["Repository<br/>订单 · 会话 · 幂等 / SQLite"]
+        OB["可观测<br/>JSON 日志 · Prometheus · trace_id"]
+    end
+
+    API --> CS --> G1
+    G3 -.->|"DIRECT 直答"| G8
+    G4 --> HY
+    G4 -.->|"MULTI 改写多跳"| SR
+    G7 --> TL
+    G9 --> GD
+    G10 --> MM
+    G8 --> PR
+    HY --> PR
+    TL --> RP
+    G3 -.-> OB
 ```
 
-记住这一条路径，就能自己画出整张架构图：
+五条策略在决策层由 `route_complexity` 分流：`DIRECT` 跳过检索直接生成，`SINGLE` 走一次 Hybrid，`MULTI` 叠加查询改写与 Self-RAG 多跳，`AGENT` 交给 Planner 调度工具，`REFUSE` 走拒答分支。十节点的完整顺序是 `apply_guardrail → classify_intent → route_complexity →`（`retrieve_docs` 或 `plan_tasks → execute_tools` 或 `refuse_answer`）`→ generate_answer → check_faithfulness → compact_memory`；一次请求只走其中一条分支，所以 trace 通常呈现 3–8 个节点而不是全部十个。
+
+简化成一条主路径就是：
 
 ```text
 HTTP → ChatService → LangGraph → Retriever 或 Tool → Provider / DB
 ```
 
-Graph 一共 10 个节点（`app/agents/graph.py`）：`apply_guardrail`、`classify_intent`、`route_complexity`、`retrieve_docs`、`plan_tasks`、`execute_tools`、`generate_answer`、`refuse_answer`、`check_faithfulness`、`compact_memory`。分层的边界很清楚：`app/api/` 只处理 HTTP 与序列化，`app/services/` 做业务编排，`app/retrieval/` 负责检索，`app/tools/` 执行业务动作，`app/providers/` 对接模型。换协议只动 `app/api/`，换模型只动 `app/providers/`，换检索实现不改节点名。
+分层边界：`app/api/` 只处理 HTTP 与序列化，`app/services/` 做业务编排，`app/retrieval/` 负责检索，`app/tools/` 执行业务动作，`app/providers/` 对接模型。每一层都可独立替换，互不穿透。
 
 ## 快速开始
 
@@ -203,7 +244,7 @@ app/
 knowledge/        政策文档（Markdown；生产环境还可 PDF / Office / HTML / 图片）
 eval/             离线评测集、runner 与实测口径
 tests/            unit / integration / e2e 三层
-assets/           README 横幅
+assets/           README 横幅与界面截图
 ```
 
 ## 工程质量
