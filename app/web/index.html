@@ -382,7 +382,7 @@ async function loadSessions(){
 async function openSession(id){
   if(busy) return;
   sessionId=id; localStorage.setItem(STORE_KEY,id);
-  const r=await fetch(`${API}/sessions/${encodeURIComponent(id)}`); const data=await r.json();
+  const r=await fetch(`${API}/sessions/${encodeURIComponent(id)}?user_id=${encodeURIComponent(USER)}`); const data=await r.json();
   wrap.innerHTML='';
   let lastBtn=null;
   (data.messages||[]).forEach(m=>{
@@ -472,6 +472,7 @@ function fillStep(node,detail){
     html=`<span class="kv"><span class="k">复杂度：</span>${esc(detail.complexity||'-')} <span class="tag">置信 ${detail.confidence??'-'}</span></span>`;
     html+=`<span class="kv"><span class="k">策略：</span><b>${esc(STRAT[detail.strategy]||detail.strategy||'-')}</b></span>`;
     if(detail.top_k) html+=`<span class="kv"><span class="k">检索参数：</span>top_k=${detail.top_k} · 精排 top_n=${detail.rerank_top_n??'-'}${detail.max_hops?' · 最多 '+detail.max_hops+' 跳':''}</span>`;
+    if(detail.router_source) html+=`<span class="kv"><span class="k">路由来源：</span><span class="tag ${detail.router_source==='rule_fallback'?'fail':''}">${esc(detail.router_source)}</span>${detail.fallback_reason?' · '+esc(detail.fallback_reason):''}</span>`;
     if(detail.rationale) html+=`<span class="kv">${esc(detail.rationale)}</span>`;
   }
   else if(node==='retrieve_docs'){
@@ -483,6 +484,7 @@ function fillStep(node,detail){
     if((detail.rewritten||[]).length){ html+=`<span class="kv rewrite"><span class="k">查询改写（${(detail.rewritten||[]).length} 条）：</span></span>`; (detail.rewritten||[]).forEach((r,i)=>{ html+=`<span class="kv rewrite">${i+1}. ${esc(r)}</span>`; }); }
   }
   else if(node==='plan_tasks'){
+    if(detail.planner_source) html+=`<span class="kv"><span class="k">规划来源：</span><span class="tag ${detail.planner_source==='llm'?'':'fail'}">${esc(detail.planner_source)}</span>${detail.fallback_reason?' · '+esc(detail.fallback_reason):''}</span>`;
     if(detail.rationale) html+=`<span class="kv">${esc(detail.rationale)}</span>`;
     (detail.steps||[]).forEach(s=>{ html+=`<span class="kv"><span class="tag tool">${esc(s.tool||'tool')}</span> ${esc(s.goal||'')}</span>`; });
     if(detail.pending) html+=`<span class="kv"><span class="k">待确认：</span>${esc(detail.pending.summary||'')}</span>`;

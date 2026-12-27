@@ -5,15 +5,18 @@ from __future__ import annotations
 import re
 
 from app.agents.state import AgentState
-from app.core.exceptions import LLMOutputError, LLMProviderError
+from app.core.enums import OrderStatus
+from app.core.exceptions import AppError, LLMOutputError, LLMProviderError
 from app.core.ids import new_id
 from app.core.request_scope import get_db_session
 from app.prompts.planner import PLANNER_SYSTEM, PLANNER_USER
 from app.providers.base import LLMProvider
 from app.providers.json_parser import parse_model
 from app.repositories.handoff_repository import ActionProposalRepository
+from app.repositories.order_repository import OrderRepository
 from app.schemas.agent import AgentPlan, PlanStep
 from app.schemas.chat import ActionProposal
+from app.services.product_query import primary_product_query
 from app.skills.loader import match_skill
 from app.tools.permissions import WRITE_RISKS
 from app.tools.registry import ToolRegistry
@@ -35,7 +38,10 @@ class Planner:
             lines.append(f"- {tool.name}: {tool.description} [{tool.risk.value}]")
         return "\n".join(lines) or "- (no tools)"
 
-    async def create_plan(self, query: str, intent_label: str, summary: str) -> AgentPlan:
+    async def create_plan_with_source(
+        self, query: str, intent_label: str, summary: str
+    ) -> tuple[AgentPlan, str, str]:
+        """Return (plan, source, fallback_reason) for trace observability."""
         skill = match_skill(query, intent_label)
         allowed = _allowed_tools(skill, self._registry)
         try:
@@ -64,12 +70,24 @@ class Planner:
             if plan.steps:
                 if skill:
                     plan.rationale = f"skill:{skill['name']};{plan.rationale}"
-                return plan
-        except (LLMOutputError, LLMProviderError):
-            pass
+                return plan, "llm", ""
+        except (LLMOutputError, LLMProviderError) as exc:
+            if skill:
+                return (
+                    skill_to_plan(skill, query, self._registry),
+                    "skill_fallback",
+                    type(exc).__name__,
+                )
+            fallback = _knowledge_fallback(query, self._registry)
+            return fallback, _fallback_source(fallback.rationale), type(exc).__name__
         if skill:
-            return skill_to_plan(skill, query, self._registry)
-        return _knowledge_fallback(query, self._registry)
+            return skill_to_plan(skill, query, self._registry), "skill_fallback", "empty_llm_plan"
+        fallback = _knowledge_fallback(query, self._registry)
+        return fallback, _fallback_source(fallback.rationale), "empty_llm_plan"
+
+    async def create_plan(self, query: str, intent_label: str, summary: str) -> AgentPlan:
+        plan, _, _ = await self.create_plan_with_source(query, intent_label, summary)
+        return plan
 
 
 def _allowed_tools(skill: dict | None, registry: ToolRegistry) -> set[str] | None:
@@ -89,6 +107,21 @@ def _format_skill(skill: dict | None) -> str:
     return f"{skill['name']}：{skill.get('description', '')}。步骤：{steps}。工具：{tools}"
 
 
+def _valid_arguments(tool, arguments: dict) -> bool:
+    """Reject malformed or placeholder arguments before execution."""
+    model = getattr(tool, "input_model", None)
+    if model is None:
+        return True
+    try:
+        parsed = model.model_validate(arguments)
+    except Exception:  # noqa: BLE001 - Pydantic validation errors vary by model
+        return False
+    for value in parsed.model_dump().values():
+        if isinstance(value, str) and "<" in value and ">" in value:
+            return False
+    return True
+
+
 def _sanitize_plan(
     plan: AgentPlan,
     registry: ToolRegistry,
@@ -97,7 +130,12 @@ def _sanitize_plan(
     names = set(registry.names())
     if allowed is not None:
         names = names & allowed
-    steps = [step for step in plan.steps if not step.tool_name or step.tool_name in names]
+    steps = [
+        step
+        for step in plan.steps
+        if (not step.tool_name or step.tool_name in names)
+        and _valid_arguments(registry.get(step.tool_name), step.arguments)
+    ]
     return AgentPlan(steps=steps[:6], rationale=plan.rationale)
 
 
@@ -105,6 +143,9 @@ def skill_to_plan(skill: dict, query: str, registry: ToolRegistry) -> AgentPlan:
     steps: list[PlanStep] = []
     for index, tool_name in enumerate(skill.get("tools", []), start=1):
         if tool_name not in registry.names():
+            continue
+        # Static fallback must never propose an irreversible write action.
+        if registry.get(tool_name).risk in WRITE_RISKS:
             continue
         steps.append(
             PlanStep(
@@ -123,10 +164,8 @@ def skill_to_plan(skill: dict, query: str, registry: ToolRegistry) -> AgentPlan:
 def _tool_arguments(tool_name: str, query: str) -> dict:
     if tool_name in {"search_knowledge"}:
         return {"query": query[:200]}
-    if tool_name in {"search_products"}:
-        return {"query": query[:80]}
-    if tool_name == "recommend_products":
-        return {"query": query[:80]}
+    if tool_name in {"search_products", "recommend_products"}:
+        return {"query": (primary_product_query(query) or query)[:80]}
     if tool_name in {"get_order", "get_order_items", "track_shipment", "cancel_order"}:
         match = _ORDER_RE.search(query)
         if match:
@@ -134,7 +173,49 @@ def _tool_arguments(tool_name: str, query: str) -> dict:
     return {}
 
 
+_CATALOG_CUES = ("商品", "产品", "链接", "推荐", "买", "有货", "库存", "价格", "多少钱")
+
+
+def _fallback_source(rationale: str) -> str:
+    if rationale in {"catalog_hot_fallback", "catalog_search_fallback"}:
+        return rationale
+    return "knowledge_fallback"
+
+
 def _knowledge_fallback(query: str, registry: ToolRegistry) -> AgentPlan:
+    keyword = primary_product_query(query)
+    # Explicit catalog entity with no matching skill must query the catalog,
+    # not policy chunks about shipping or returns.
+    if keyword and not _ORDER_RE.search(query) and "search_products" in registry.names():
+        return AgentPlan(
+            steps=[
+                PlanStep(
+                    step_id=1,
+                    goal="按商品关键词检索目录",
+                    tool_name="search_products",
+                    arguments={"query": keyword},
+                )
+            ],
+            rationale="catalog_search_fallback",
+        )
+    # A catalog-shaped request with no concrete product entity should surface
+    # the hot-selling list, not policy chunks about fraud or returns.
+    if (
+        any(cue in query for cue in _CATALOG_CUES)
+        and not keyword
+        and "recommend_products" in registry.names()
+    ):
+        return AgentPlan(
+            steps=[
+                PlanStep(
+                    step_id=1,
+                    goal="无具体商品实体，展示热销商品",
+                    tool_name="recommend_products",
+                    arguments={},
+                )
+            ],
+            rationale="catalog_hot_fallback",
+        )
     if "search_knowledge" in registry.names():
         return AgentPlan(
             steps=[
@@ -153,23 +234,79 @@ def _knowledge_fallback(query: str, registry: ToolRegistry) -> AgentPlan:
 
 async def planner_node(state: AgentState, planner: Planner) -> dict:
     intent = state.get("intent")
-    plan = await planner.create_plan(
-        state["user_query"],
+    query = state["user_query"]
+    plan, planning_source, fallback_reason = await planner.create_plan_with_source(
+        query,
         intent.label.value if intent else "faq_policy",
         state.get("summary") or "",
     )
+    if planning_source != "llm":
+        plan.rationale = f"{plan.rationale};source:{planning_source}"
+    # Cancellation is a deterministic HITL contract: even when the LLM planner
+    # falls back, an explicit cancel intent must still produce a pending action.
+    if (
+        intent is not None
+        and intent.label.value == "cancel_order"
+        and "cancel_order" in planner._registry.names()
+        and not any(step.tool_name == "cancel_order" for step in plan.steps)
+    ):
+        arguments = _tool_arguments("cancel_order", query)
+        if arguments:
+            plan.steps.append(
+                PlanStep(
+                    step_id=len(plan.steps) + 1,
+                    goal="生成待用户确认的取消订单动作",
+                    tool_name="cancel_order",
+                    arguments=arguments,
+                )
+            )
+            plan.rationale = f"{plan.rationale};cancel_intent_contract"
+            planning_source = "cancel_intent_contract"
+    if (
+        intent is not None
+        and intent.label.value == "human_handoff"
+        and "escalate_to_human" in planner._registry.names()
+        and not any(step.tool_name == "escalate_to_human" for step in plan.steps)
+    ):
+        plan.steps.append(
+            PlanStep(
+                step_id=len(plan.steps) + 1,
+                goal="生成转人工工单",
+                tool_name="escalate_to_human",
+                arguments={"reason": query[:200], "trigger": "user_request"},
+            )
+        )
+        plan.rationale = f"{plan.rationale};handoff_intent_contract"
+        planning_source = "handoff_intent_contract"
     pending = None
     for step in plan.steps:
         if not step.tool_name:
             continue
         tool = planner._registry.get(step.tool_name)
         if tool.risk in WRITE_RISKS and not state.get("confirm_action_id"):
+            order = await _load_write_order(step.arguments.get("order_id"), state["user_id"])
+            if (
+                tool.name == "cancel_order"
+                and order is not None
+                and order.status
+                not in {
+                    OrderStatus.CREATED,
+                    OrderStatus.PAID,
+                }
+            ):
+                # Read-only precheck: a shipped/delivered order cannot be
+                # cancelled; let the answer explain the real status instead of
+                # proposing an irreversible action that is guaranteed to fail.
+                step.tool_name = "get_order"
+                step.goal = "核对订单状态，判断是否可取消"
+                continue
+            summary = _write_summary(tool.name, order)
             pending = ActionProposal(
                 action_id=new_id("act_"),
                 tool_name=tool.name,
                 arguments=step.arguments,
                 risk=tool.risk,
-                summary=f"即将执行 {tool.name}，需要你确认后才会真正提交。",
+                summary=summary,
                 user_id=state["user_id"],
                 session_id=state["session_id"],
             )
@@ -178,4 +315,30 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
             except RuntimeError:
                 pass  # direct node invocation in unit tests without a DB session
             break
-    return {"plan": plan, "pending_action": pending}
+    return {
+        "plan": plan,
+        "pending_action": pending,
+        "planning_source": planning_source,
+        "fallback_reason": fallback_reason,
+    }
+
+
+async def _load_write_order(order_id: str | None, user_id: str):
+    if not order_id:
+        return None
+    try:
+        return await OrderRepository(get_db_session()).get_visible_order(order_id, user_id)
+    except (RuntimeError, AppError):
+        return None
+
+
+def _write_summary(tool_name: str, order) -> str:
+    base = f"即将执行 {tool_name}，需要你确认后才会真正提交。"
+    if order is None:
+        return base
+    items = "、".join(f"{item.name}×{item.quantity}" for item in order.items[:3])
+    return (
+        f"订单 {order.order_id}（{order.status.value}，¥{order.total_cents / 100:.2f}"
+        + (f"，{items}" if items else "")
+        + f"）即将执行 {tool_name}，需要你确认后才会真正提交。"
+    )

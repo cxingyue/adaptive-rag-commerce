@@ -81,6 +81,28 @@ def _split_sections(text: str) -> list[tuple[str, str]]:
     return sections or [("body", text)]
 
 
+# Section headings are often the only place a Chinese policy name appears
+# (e.g. "退款政策总纲"). Repeating the field gives BM25 a controlled title
+# boost so overview documents are not buried under short "适用范围" fragments.
+INDEX_FIELD_BOOST = 3
+
+
+def build_index_text(chunk: RetrievedChunk) -> str:
+    """Field-boosted text for BM25 indexing."""
+    section = (chunk.section or "").strip()
+    if section and section.lower() != "body" and section not in chunk.content:
+        return "\n".join([section] * INDEX_FIELD_BOOST + [chunk.content])
+    return chunk.content
+
+
+def build_embedding_text(chunk: RetrievedChunk) -> str:
+    """Metadata-augmented text for dense embedding (single section mention)."""
+    section = (chunk.section or "").strip()
+    if section and section.lower() != "body" and section not in chunk.content:
+        return f"{section}\n{chunk.content}"
+    return chunk.content
+
+
 def _window(text: str, size: int, overlap: int) -> list[str]:
     cleaned = re.sub(r"\n{3,}", "\n\n", text).strip()
     if len(cleaned) <= size:

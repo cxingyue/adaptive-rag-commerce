@@ -23,6 +23,9 @@ class AgentState(TypedDict, total=False):
     messages: list[ChatMessage]
     summary: str
     intent: IntentResult | None
+    router_source: str
+    planning_source: str
+    fallback_reason: str
     complexity: ComplexityResult | None
     strategy: RetrievalStrategy | None
     query_complexity: QueryComplexity | None

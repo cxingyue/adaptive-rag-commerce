@@ -26,11 +26,15 @@ async def router_node(state: AgentState, router: AdaptiveRouter) -> dict:
     started = time.perf_counter()
     intent = state["intent"]
     assert intent is not None
-    complexity = await router.route(state["user_query"], intent)
+    complexity, source, fallback_reason = await router.route_with_source(
+        state["user_query"], intent
+    )
     latency = _latency(state)
     latency.routing_ms = (time.perf_counter() - started) * 1000
     return {
         "complexity": complexity,
+        "router_source": source,
+        "fallback_reason": fallback_reason,
         "strategy": complexity.strategy,
         "query_complexity": complexity.complexity,
         "latency": latency,

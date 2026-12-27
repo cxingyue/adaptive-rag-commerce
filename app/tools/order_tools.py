@@ -17,6 +17,31 @@ class OrderIdInput(BaseModel):
     )
 
 
+class ListMyOrdersInput(BaseModel):
+    limit: int = Field(default=10, ge=1, le=20, description="最多返回条数，默认 10")
+
+
+class ListMyOrdersTool(RepositoryBackedTool, Tool):
+    name = "list_my_orders"
+    description = (
+        "只读列出当前用户自己的全部订单（订单号、状态、金额、商品明细、运单号）。"
+        "何时用：用户问「我的订单有哪些」「我买过什么」「订单列表」且没有给具体订单号。"
+        "何时不用：已给订单号查详情用 get_order；只查物流用 track_shipment。"
+        "参数 limit 可选，默认 10；不需要订单号，工具会按当前用户身份过滤，不会返回他人订单。"
+        "返回 orders[]；空列表表示当前用户还没有订单，不要编造订单号。"
+    )
+    risk = ToolRisk.READ
+    input_model = ListMyOrdersInput
+
+    async def execute(self, parsed: ListMyOrdersInput, context: ToolContext) -> ToolResult:
+        orders = await self.repository.list_orders_for_user(context.user_id, limit=parsed.limit)
+        return ToolResult(
+            name=self.name,
+            success=True,
+            output={"orders": [order.model_dump(mode="json") for order in orders]},
+        )
+
+
 class GetOrderTool(RepositoryBackedTool, Tool):
     name = "get_order"
     description = (

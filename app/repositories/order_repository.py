@@ -1,6 +1,6 @@
 """Order, refund and return queries."""
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -10,6 +10,7 @@ from app.core.ids import new_id
 from app.repositories.models import AuditLogRow, OrderRow, ProductRow, RefundRow, ReturnRow
 from app.schemas.order import Order, OrderItem, Product
 from app.services.catalog import product_display
+from app.services.product_query import extract_product_keywords
 
 
 def escape_like(term: str) -> str:
@@ -158,19 +159,41 @@ class OrderRepository:
         )
 
     async def search_products(self, query: str, *, limit: int = 5) -> list[Product]:
-        pattern = f"%{escape_like(query)}%"
-        result = await self._session.execute(
-            select(ProductRow)
-            .where(
-                or_(
-                    ProductRow.name.ilike(pattern),
-                    ProductRow.category.ilike(pattern),
-                    ProductRow.tags.ilike(pattern),
-                )
-            )
-            .limit(limit)
-        )
-        return [_to_product(row) for row in result.scalars().all()]
+        """Rank catalog items by keyword coverage, synonyms and field weights."""
+        rows = (await self._session.execute(select(ProductRow))).scalars().all()
+        keywords = extract_product_keywords(query)
+        if not keywords:
+            return []
+        terms = [query.strip()] + keywords
+        scored: list[tuple[int, int, ProductRow]] = []
+        for index, row in enumerate(rows):
+            name = (row.name or "").lower()
+            category = (row.category or "").lower()
+            tags = (row.tags or "").lower()
+            description = (row.description or "").lower()
+            score = 0
+            exact = query.strip().lower()
+            if exact and exact in name:
+                score += 10
+            elif exact and (exact in tags or exact in category):
+                score += 5
+            for pos, term in enumerate(terms):
+                t = term.lower()
+                if not t:
+                    continue
+                weight = 2 if pos == 0 else (1 if pos <= len(keywords) else 0.6)
+                if t in name:
+                    score += round(6 * weight)
+                if t in tags:
+                    score += round(4 * weight)
+                if t in category:
+                    score += round(3 * weight)
+                if t in description:
+                    score += round(2 * weight)
+            if score > 0:
+                scored.append((score, -index, row))
+        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [_to_product(row) for _, _, row in scored[:limit]]
 
     async def get_refunds(self, order_id: str) -> list[RefundRow]:
         result = await self._session.execute(

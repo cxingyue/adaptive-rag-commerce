@@ -1,0 +1,7 @@
+{
+  "name": "refund_status",
+  "description": "退款单进度查询（只读）",
+  "triggers": ["退款进度", "退款到哪了", "钱什么时候到", "退了多少钱"],
+  "steps": ["查询订单归属", "查询该订单已有退款单"],
+  "tools": ["get_order", "get_refund_status"]
+}

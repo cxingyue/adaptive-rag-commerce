@@ -1,7 +1,7 @@
 {
   "name": "order_tracking",
-  "description": "订单与物流跟踪",
-  "triggers": ["物流", "快递", "到哪了"],
-  "steps": ["查询订单", "查询物流轨迹", "解释当前状态与时效"],
-  "tools": ["get_order", "track_shipment"]
+  "description": "订单列表、订单详情与物流跟踪",
+  "triggers": ["物流", "快递", "到哪了", "我的订单", "有哪些订单", "订单列表", "买过什么"],
+  "steps": ["按用户身份列出订单或按订单号查询", "查询物流轨迹", "解释当前状态与时效"],
+  "tools": ["list_my_orders", "get_order", "track_shipment"]
 }

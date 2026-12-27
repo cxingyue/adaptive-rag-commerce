@@ -6,6 +6,7 @@ from collections import defaultdict
 
 from rank_bm25 import BM25Okapi
 
+from app.retrieval.chunking import build_index_text
 from app.retrieval.tokenizer import tokenize
 from app.schemas.retrieval import RetrievedChunk
 
@@ -21,7 +22,7 @@ class BM25Retriever:
 
     def build(self, corpus: list[RetrievedChunk]) -> None:
         self._chunks = list(corpus)
-        tokenized = [tokenize(chunk.content) for chunk in self._chunks]
+        tokenized = [tokenize(build_index_text(chunk)) for chunk in self._chunks]
         # BM25Okapi requires a non-empty corpus; keep None if ingest has not run.
         self._bm25 = BM25Okapi(tokenized) if tokenized else None
 

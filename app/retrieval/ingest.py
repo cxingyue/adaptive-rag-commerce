@@ -10,7 +10,7 @@ from app.config.settings import Settings, get_settings
 from app.core.enums import DocumentCategory
 from app.providers.base import EmbeddingProvider
 from app.retrieval.bm25 import BM25Retriever
-from app.retrieval.chunking import document_id_from_path
+from app.retrieval.chunking import build_embedding_text, document_id_from_path
 from app.retrieval.cleaning import dedupe_chunks
 from app.retrieval.unstructured_parser import list_knowledge_files, parse_path
 from app.retrieval.vector import (
@@ -95,7 +95,7 @@ class KnowledgeIngestor:
         chunks = dedupe_chunks(chunks)
         if not chunks:
             return [], []
-        embeddings = await self._embedder.embed([chunk.content for chunk in chunks])
+        embeddings = await self._embedder.embed([build_embedding_text(chunk) for chunk in chunks])
         records = build_records(chunks, embeddings)
         return chunks, records
 

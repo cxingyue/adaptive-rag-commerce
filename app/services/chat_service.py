@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -14,17 +16,20 @@ from app.agents.graph import build_graph
 from app.agents.state import AgentState
 from app.config.settings import Settings
 from app.core.enums import RetrievalStrategy
-from app.core.exceptions import GuardrailError, RateLimitError
+from app.core.exceptions import GuardrailError, InvalidRequestError, RateLimitError
 from app.core.ids import new_id
 from app.core.request_scope import request_session
 from app.core.streaming import reset_token_sink, set_token_sink
 from app.infra.rate_limit import RateLimiter
 from app.observability.metrics import REQUEST_LATENCY, REQUESTS, ROUTING, STAGE_LATENCY, TOKEN_USAGE
 from app.providers.base import LLMProvider
+from app.repositories.handoff_repository import ActionProposalRepository
+from app.repositories.idempotency import IdempotencyRepository
 from app.repositories.session_repository import SessionRepository
 from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.reranker import DocumentReranker
-from app.schemas.chat import ChatRequest, ChatResponse, ProductCard
+from app.schemas.agent import AgentPlan, PlanStep
+from app.schemas.chat import ActionProposal, ChatRequest, ChatResponse, ProductCard
 from app.schemas.common import LatencyBreakdown, TokenUsage
 from app.tools.factory import build_tool_registry
 from app.tools.registry import ToolRegistry
@@ -78,6 +83,10 @@ def _node_detail(node: str, state: dict, settings: Settings | None = None) -> di
             detail["complexity"] = complexity.complexity.value
             detail["confidence"] = round(float(complexity.confidence), 2)
             detail["rationale"] = complexity.rationale
+        if state.get("router_source"):
+            detail["router_source"] = state["router_source"]
+        if state.get("fallback_reason"):
+            detail["fallback_reason"] = state["fallback_reason"]
         if strategy is not None:
             detail["strategy"] = strategy.value
             if settings is not None:
@@ -122,6 +131,10 @@ def _node_detail(node: str, state: dict, settings: Settings | None = None) -> di
                 for h in debug["hops"]
             ]
     elif node == "plan_tasks":
+        if state.get("planning_source"):
+            detail["planner_source"] = state["planning_source"]
+        if state.get("fallback_reason"):
+            detail["fallback_reason"] = state["fallback_reason"]
         plan = state.get("plan")
         if plan is not None:
             detail["rationale"] = plan.rationale
@@ -319,9 +332,11 @@ class ChatService:
         trace_id: str,
     ) -> AgentState:
         sessions = SessionRepository(db)
-        await sessions.get_or_create(session_id, request.user_id)
+        session_row = await sessions.get_or_create(session_id, request.user_id)
+        if session_row.user_id != request.user_id:
+            raise InvalidRequestError("会话不存在或无权访问")
         history = await sessions.recent_messages(session_id)
-        return {
+        state: AgentState = {
             "trace_id": trace_id,
             "session_id": session_id,
             "user_id": request.user_id,
@@ -338,6 +353,50 @@ class ChatService:
             "confirm_action_id": request.confirm_action_id,
             "idempotency_key": request.idempotency_key,
         }
+        if request.confirm_action_id:
+            row = await ActionProposalRepository(db).get(request.confirm_action_id)
+            if (
+                row is None
+                or row.user_id != request.user_id
+                or row.session_id != session_id
+                or row.status not in {"pending", "used"}
+            ):
+                raise InvalidRequestError("确认动作与当前用户或会话不匹配，或已失效")
+            arguments = json.loads(row.arguments_json)
+            if row.status == "used":
+                fingerprint = hashlib.sha256(
+                    json.dumps(
+                        {"tool": row.tool_name, "arguments": arguments},
+                        sort_keys=True,
+                        ensure_ascii=False,
+                    ).encode()
+                ).hexdigest()
+                cached = await IdempotencyRepository(db).get_if_matches(row.action_id, fingerprint)
+                if cached is None:
+                    raise InvalidRequestError("确认动作已被使用，且无对应的幂等执行记录")
+            proposal = ActionProposal(
+                action_id=row.action_id,
+                tool_name=row.tool_name,
+                arguments=arguments,
+                risk=row.risk,  # type: ignore[arg-type]
+                summary=f"确认执行 {row.tool_name}",
+                user_id=row.user_id,
+                session_id=row.session_id,
+            )
+            state["pending_action"] = proposal
+            state["plan"] = AgentPlan(
+                steps=[
+                    PlanStep(
+                        step_id=1,
+                        goal=f"执行已确认的 {row.tool_name}",
+                        tool_name=row.tool_name,
+                        arguments=arguments,
+                    )
+                ],
+                rationale="confirmed_action" if row.status == "pending" else "idempotent_replay",
+            )
+            state["strategy"] = RetrievalStrategy.AGENT
+        return state
 
     async def _collect_trace(self, state: AgentState) -> tuple[AgentState, list[dict]]:
         """Run the graph and capture per-node decision details for persistence.

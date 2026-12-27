@@ -29,7 +29,9 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
     chunks = state.get("retrieved_chunks") or []
     tools = state.get("tool_results") or []
     pending = state.get("pending_action")
-    if pending:
+    # A pending confirmation turns before user approval must surface the proposal;
+    # once confirmed (execute_tools has run), answer from the real tool results.
+    if pending and not state.get("confirm_action_id"):
         answer = pending.summary
         latency = state.get("latency") or LatencyBreakdown()
         latency.llm_ms = (time.perf_counter() - started) * 1000

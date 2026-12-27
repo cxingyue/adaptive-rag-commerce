@@ -20,21 +20,22 @@ from app.repositories.handoff_repository import ActionProposalRepository
 from app.repositories.idempotency import IdempotencyRepository
 from app.schemas.agent import PlanStep, ToolResult
 from app.schemas.common import LatencyBreakdown
+from app.services.product_query import primary_product_query
 from app.tools.base import Tool, ToolContext
 from app.tools.permissions import WRITE_RISKS, assert_permitted
 from app.tools.registry import ToolRegistry
 
+# Only structurally equivalent read tools may degrade to another read tool.
+# Business errors (order not found, invalid arguments, out-of-stock SKU) must
+# never degrade into policy retrieval, which used to produce misleading answers.
 READ_FALLBACKS: dict[str, list[str]] = {
-    "get_order": ["search_knowledge"],
-    "get_order_items": ["get_order", "search_knowledge"],
-    "track_shipment": ["get_order", "search_knowledge"],
-    "get_product_detail": ["search_products", "search_knowledge"],
-    "search_products": ["search_knowledge"],
-    "recommend_products": ["search_products", "search_knowledge"],
+    "get_order_items": ["get_order"],
+    "track_shipment": ["get_order"],
+    "get_product_detail": ["search_products"],
+    "recommend_products": ["search_products"],
+    "get_refund_status": ["get_order"],
     "get_coupon": ["search_knowledge"],
     "get_warranty": ["search_knowledge"],
-    "get_refund_status": ["search_knowledge"],
-    "check_inventory": ["search_products", "search_knowledge"],
     "mcp_store_hours": ["search_knowledge"],
     "mcp_warehouse_cutoff": ["search_knowledge"],
 }
@@ -51,7 +52,8 @@ def fallback_arguments(tool_name: str, step: PlanStep, query: str) -> dict:
     if tool_name == "search_knowledge":
         return {"query": query[:200]}
     if tool_name in {"search_products", "recommend_products"}:
-        return {"query": (step.arguments.get("query") or query)[:80]}
+        raw = step.arguments.get("query") or query
+        return {"query": (primary_product_query(raw) or raw)[:80]}
     return dict(step.arguments)
 
 
@@ -70,7 +72,10 @@ async def execute_with_fallback(
         raise ToolExecutionError(result.error or f"{tool.name} returned success=false")
     except ToolPermissionError:
         raise
-    except (AppError, InvalidRequestError) as exc:
+    except InvalidRequestError:
+        # Deterministic user/data errors are answered directly, never masked.
+        raise
+    except AppError as exc:
         last_error = str(exc)
         for fallback_name in READ_FALLBACKS.get(tool.name, []):
             if fallback_name not in registry.names():
@@ -88,7 +93,7 @@ async def execute_with_fallback(
                     }
                     TOOL_CALLS.labels(tool=fallback_name, status="fallback").inc()
                     return fb_result.model_copy(update={"output": merged})
-            except (AppError, InvalidRequestError):
+            except AppError:
                 continue
         raise
 
@@ -142,41 +147,31 @@ async def executor_node(
                     or proposal.arguments != step.arguments
                 ):
                     raise ToolPermissionError("确认动作与当前用户/会话/参数不匹配，已拒绝执行")
-                await proposals.verify(
+                idem_key = context.confirmed_action_id or context.idempotency_key
+                fp = _fingerprint(tool.name, step.arguments)
+                existing = await idempotency.get_if_matches(idem_key, fp) if idem_key else None
+                if existing is not None:
+                    results.append(
+                        ToolResult(name=tool.name, success=True, output=existing, risk=tool.risk)
+                    )
+                    TOOL_CALLS.labels(tool=tool.name, status="idempotent").inc()
+                    calls += 1
+                    continue
+                row = await proposals.verify(
                     proposal.action_id,
                     user_id=state["user_id"],
                     session_id=state["session_id"],
                     tool_name=tool.name,
                     arguments=step.arguments,
                 )
-                idem_key = context.confirmed_action_id or context.idempotency_key
+                result = await tool.run(step.arguments, context)
                 if idem_key:
-                    fp = _fingerprint(tool.name, step.arguments)
-                    existing = await idempotency.get_if_matches(idem_key, fp)
-                    if existing is not None:
-                        results.append(
-                            ToolResult(
-                                name=tool.name, success=True, output=existing, risk=tool.risk
-                            )
-                        )
-                        TOOL_CALLS.labels(tool=tool.name, status="idempotent").inc()
-                        calls += 1
-                        continue
-                    result = await tool.run(step.arguments, context)
                     await idempotency.put(idem_key, fp, result.output)
-                    await proposals.mark_used(
-                        await proposals.verify(
-                            proposal.action_id,
-                            user_id=state["user_id"],
-                            session_id=state["session_id"],
-                            tool_name=tool.name,
-                            arguments=step.arguments,
-                        )
-                    )
-                    TOOL_CALLS.labels(tool=tool.name, status="ok").inc()
-                    results.append(result)
-                    calls += 1
-                    continue
+                await proposals.mark_used(row)
+                TOOL_CALLS.labels(tool=tool.name, status="ok").inc()
+                results.append(result)
+                calls += 1
+                continue
             result = await execute_with_fallback(tool, step, context, registry, query)
             TOOL_CALLS.labels(tool=tool.name, status="ok").inc()
             results.append(result)

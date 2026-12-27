@@ -41,12 +41,37 @@ _TOOL_CUES = (
     "运单",
     "退款进度",
     "取消订单",
-    "查一下",
     "我的单",
     "order",
     "tracking",
 )
-_ORDER_ID = re.compile(r"(ORD[-_]?\d{6,}|\d{12,})", re.IGNORECASE)
+_PRODUCT_DATA_CUES = (
+    "多少钱",
+    "价格",
+    "有货",
+    "库存",
+    "推荐",
+    "礼物",
+    "买什么",
+    "选购",
+    "有哪些",
+    "商品链接",
+    "SKU-",
+    "参数",
+    "规格",
+    "运动鞋",
+    "跑步鞋",
+    "降噪耳机",
+    "T恤",
+    "马克杯",
+    "保温杯",
+    "双肩包",
+    "蓝牙音箱",
+    "台灯",
+    "围巾",
+)
+_POLICY_ONLY_CUES = ("能退吗", "退货政策", "保修", "怎么赔", "退款政策", "规则", "7天无理由")
+_ORDER_ID = re.compile(r"(ORD[-_]?\d{4,}|\d{12,})", re.IGNORECASE)
 
 
 def rule_based_complexity(query: str, intent: IntentResult) -> ComplexityResult:
@@ -74,9 +99,15 @@ def rule_based_complexity(query: str, intent: IntentResult) -> ComplexityResult:
             IntentLabel.RETURN_EXCHANGE,
             IntentLabel.CANCEL_ORDER,
             IntentLabel.HUMAN_HANDOFF,
+            IntentLabel.RECOMMENDATION,
+            IntentLabel.PRODUCT_CONSULT,
         }
         or _ORDER_ID.search(text)
         or any(cue in text for cue in _TOOL_CUES)
+        or (
+            any(cue in text for cue in _PRODUCT_DATA_CUES)
+            and not any(cue in text for cue in _POLICY_ONLY_CUES)
+        )
     ):
         return ComplexityResult(
             complexity=QueryComplexity.TOOL_REQUIRED,
@@ -106,18 +137,49 @@ def rule_based_complexity(query: str, intent: IntentResult) -> ComplexityResult:
 _INTENT_STRATEGY_FLOOR: dict[IntentLabel, tuple[QueryComplexity, RetrievalStrategy]] = {
     IntentLabel.FAQ_POLICY: (QueryComplexity.SINGLE_HOP, RetrievalStrategy.SINGLE),
     IntentLabel.COUPON: (QueryComplexity.SINGLE_HOP, RetrievalStrategy.SINGLE),
-    IntentLabel.PRODUCT_CONSULT: (QueryComplexity.SINGLE_HOP, RetrievalStrategy.SINGLE),
+    IntentLabel.PRODUCT_CONSULT: (QueryComplexity.TOOL_REQUIRED, RetrievalStrategy.AGENT),
     IntentLabel.RECOMMENDATION: (QueryComplexity.TOOL_REQUIRED, RetrievalStrategy.AGENT),
     IntentLabel.HUMAN_HANDOFF: (QueryComplexity.TOOL_REQUIRED, RetrievalStrategy.AGENT),
+    IntentLabel.ORDER_INQUIRY: (QueryComplexity.TOOL_REQUIRED, RetrievalStrategy.AGENT),
+    IntentLabel.LOGISTICS: (QueryComplexity.TOOL_REQUIRED, RetrievalStrategy.AGENT),
+    IntentLabel.CANCEL_ORDER: (QueryComplexity.TOOL_REQUIRED, RetrievalStrategy.AGENT),
+}
+_ENTITY_INTENTS = {
+    IntentLabel.ORDER_INQUIRY,
+    IntentLabel.LOGISTICS,
+    IntentLabel.CANCEL_ORDER,
+    IntentLabel.HUMAN_HANDOFF,
+    IntentLabel.RECOMMENDATION,
+    IntentLabel.PRODUCT_CONSULT,
 }
 
 
-def apply_intent_floor(result: ComplexityResult, intent: IntentResult) -> ComplexityResult:
-    """Promote DIRECT routes for data-dependent intents to a data-bearing path."""
-    if result.strategy != RetrievalStrategy.DIRECT:
-        return result
+def apply_intent_floor(
+    result: ComplexityResult, intent: IntentResult, *, query: str = ""
+) -> ComplexityResult:
+    """Promote under-routed queries for data-dependent intents to a data path.
+
+    DIRECT always yields to the intent floor; SINGLE yields when the intent is
+    entity/catalog driven or the query contains an explicit order identifier.
+    """
     floor = _INTENT_STRATEGY_FLOOR.get(intent.label)
     if floor is None:
+        return result
+    if result.strategy not in {
+        RetrievalStrategy.DIRECT,
+        RetrievalStrategy.SINGLE,
+        RetrievalStrategy.MULTI,
+    }:
+        return result
+    if result.strategy == RetrievalStrategy.MULTI and not (
+        floor[1] == RetrievalStrategy.AGENT
+        and intent.label in {IntentLabel.RECOMMENDATION, IntentLabel.PRODUCT_CONSULT}
+    ):
+        return result
+    if result.strategy == RetrievalStrategy.SINGLE and not (
+        floor[1] == RetrievalStrategy.AGENT
+        and (intent.label in _ENTITY_INTENTS or _ORDER_ID.search(query))
+    ):
         return result
     complexity, strategy = floor
     return result.model_copy(
@@ -134,8 +196,11 @@ class AdaptiveRouter:
     def __init__(self, llm: LLMProvider) -> None:
         self._llm = llm
 
-    async def route(self, query: str, intent: IntentResult) -> ComplexityResult:
-        fallback = apply_intent_floor(rule_based_complexity(query, intent), intent)
+    async def route_with_source(
+        self, query: str, intent: IntentResult
+    ) -> tuple[ComplexityResult, str, str]:
+        """Return (result, source, fallback_reason) for trace observability."""
+        fallback = apply_intent_floor(rule_based_complexity(query, intent), intent, query=query)
         try:
             response = await self._llm.generate(
                 [
@@ -154,6 +219,10 @@ class AdaptiveRouter:
                 response_format={"type": "json_object"},
             )
             parsed = parse_model(response.content, ComplexityResult)
-            return apply_intent_floor(parsed, intent)
-        except (LLMProviderError, LLMOutputError):
-            return fallback
+            return apply_intent_floor(parsed, intent, query=query), "llm", ""
+        except (LLMProviderError, LLMOutputError) as exc:
+            return fallback, "rule_fallback", type(exc).__name__
+
+    async def route(self, query: str, intent: IntentResult) -> ComplexityResult:
+        result, _, _ = await self.route_with_source(query, intent)
+        return result

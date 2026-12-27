@@ -77,12 +77,13 @@ async def list_sessions(
 @router.get("/{session_id}", response_model=SessionDetail)
 async def get_session(
     session_id: str,
+    user_id: str = "u_demo",
     container: AppContainer = Depends(get_container),
 ) -> SessionDetail:
     """Return one session's full message history in chronological order."""
     async with container.session_factory() as db:
         row = await db.get(SessionRow, session_id)
-        if row is None:
+        if row is None or row.user_id != user_id:
             raise HTTPException(status_code=404, detail="session not found")
         messages = await SessionRepository(db).recent_messages(session_id, limit=200)
         return SessionDetail(

@@ -15,7 +15,7 @@ from app.tools.knowledge_tools import (
     SearchKnowledgeTool,
 )
 from app.tools.logistics_tools import TrackShipmentTool
-from app.tools.order_tools import GetOrderItemsTool, GetOrderTool
+from app.tools.order_tools import GetOrderItemsTool, GetOrderTool, ListMyOrdersTool
 from app.tools.product_tools import (
     CheckInventoryTool,
     GetProductDetailTool,
@@ -31,6 +31,7 @@ def build_tool_registry(retriever: HybridRetriever) -> ToolRegistry:
     # Explicit annotation: the concrete classes mix RepositoryBackedTool with Tool,
     # so an unannotated list literal widens to `object` and fails type checking.
     tools: list[Tool] = [
+        ListMyOrdersTool(),
         GetOrderTool(),
         GetOrderItemsTool(),
         TrackShipmentTool(),

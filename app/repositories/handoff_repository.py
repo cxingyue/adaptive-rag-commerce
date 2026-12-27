@@ -49,6 +49,9 @@ class ActionProposalRepository:
         )
         await self._session.flush()
 
+    async def get(self, action_id: str) -> ActionProposalRow | None:
+        return await self._session.get(ActionProposalRow, action_id)
+
     async def verify(
         self,
         action_id: str,

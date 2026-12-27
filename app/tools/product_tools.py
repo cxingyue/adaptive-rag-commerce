@@ -97,6 +97,13 @@ class RecommendProductsTool(RepositoryBackedTool, Tool):
     async def execute(self, parsed: RecommendInput, context: ToolContext) -> ToolResult:
         query = parsed.category or parsed.query or "热销"
         products = await self.repository.search_products(query)
+        if not products and any(
+            cue in query for cue in ("礼物", "送", "礼品", "生日", "女朋友", "男朋友")
+        ):
+            # Gift scenarios have no literal catalog keyword; fall back to
+            # in-stock gift-appropriate home/lifestyle items instead of empty.
+            gifts = await self.repository.search_products("家居")
+            products = [p for p in gifts if p.inventory > 0]
         return ToolResult(
             name=self.name,
             success=True,
