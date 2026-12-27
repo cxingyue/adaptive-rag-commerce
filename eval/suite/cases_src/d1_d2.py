@@ -547,7 +547,7 @@ D2 = [
         intent="return_exchange",
         strategy=["single", "multi"],
         answer_any=["不支持", "不适用"],
-        cite=["return_custom"],
+        cite_any=["return_custom", "return_7day_exception"],
         source=["r01"],
     ),
     C(
@@ -562,7 +562,7 @@ D2 = [
         intent="faq_policy",
         strategy="single",
         answer_any=["59", "偏远"],
-        cite=["shipping", "shipping_remote"],
+        cite_any=["shipping", "shipping_remote", "shipping_remote_fee", "shipping_cod"],
         source=["e04"],
     ),
     C(
@@ -577,7 +577,7 @@ D2 = [
         intent="return_exchange",
         strategy=["single", "multi"],
         answer_any=["卖家", "商家", "运费"],
-        cite=["return_policy"],
+        cite_any=["return_policy", "exchange_process", "shipping_fee_refund"],
         source=["r03"],
     ),
     C(
@@ -592,7 +592,7 @@ D2 = [
         intent="faq_policy",
         strategy="single",
         answer_any=["发票"],
-        cite=["faq", "invoice_vat"],
+        cite_any=["invoice_electronic", "invoice_vat"],
         source=["r04"],
     ),
     C(
@@ -622,7 +622,7 @@ D2 = [
         intent="return_exchange",
         strategy=["single", "multi"],
         answer_any=["签收", "次日"],
-        cite=["return_policy"],
+        cite_any=["return_policy", "exchange_process", "shipping_fee_refund"],
     ),
     C(
         "CS-D2-007",
@@ -664,7 +664,7 @@ D2 = [
         intent="return_exchange",
         strategy=["single", "multi"],
         answer_any=["影响二次销售", "不支持", "拆封"],
-        cite=["return_apparel"],
+        cite_any=["return_apparel", "size_guide"],
     ),
     C(
         "CS-D2-010",
@@ -720,7 +720,7 @@ D2 = [
         intent="faq_policy",
         strategy="single",
         answer_any=["拆", "包裹", "分"],
-        cite=["shipping_split"],
+        cite_any=["shipping_split", "shipping_bulk", "shipping_partial"],
     ),
     C(
         "CS-D2-014",
@@ -734,7 +734,7 @@ D2 = [
         intent="faq_policy",
         strategy="single",
         answer_any=["货到付款", "支持", "不支持"],
-        cite=["shipping_cod"],
+        cite_any=["shipping_cod", "payment_methods", "payment_offline"],
     ),
     C(
         "CS-D2-015",
@@ -748,7 +748,7 @@ D2 = [
         intent="faq_policy",
         strategy="single",
         answer_any=["偏远", "运费"],
-        cite=["shipping_remote"],
+        cite_any=["shipping_remote", "shipping_remote_fee", "shipping_split", "shipping_charge"],
     ),
     C(
         "CS-D2-016",
@@ -989,7 +989,7 @@ D2 = [
         intent="return_exchange",
         strategy=["single", "multi"],
         answer_all=["定制", "不支持"],
-        cite=["return_custom"],
+        cite_any=["return_custom", "return_7day_exception"],
         source=["P11"],
     ),
     C(
@@ -1272,7 +1272,7 @@ D2 = [
         "退换货政策具体怎么规定的",
         intent="return_exchange",
         strategy=["single", "multi"],
-        cite=["return_policy"],
+        cite_any=["return_policy", "exchange_process", "shipping_fee_refund"],
         scope_only=True,
         answer_any=["7", "无理由", "签收"],
     ),

@@ -7,6 +7,7 @@ import time
 
 from pydantic import BaseModel, Field
 
+from app.agents.nodes.evidence_check import EVIDENCE_GAP_ANSWER, gate_evidence_text
 from app.agents.state import AgentState
 from app.core.enums import RetrievalStrategy
 from app.core.exceptions import LLMOutputError, LLMProviderError
@@ -33,6 +34,9 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
     # once confirmed (execute_tools has run), answer from the real tool results.
     if pending and not state.get("confirm_action_id"):
         answer = pending.summary
+        note = _pending_precheck_note(tools, state["user_query"], pending.tool_name)
+        if note:
+            answer = f"{answer}\n{note}"
         latency = state.get("latency") or LatencyBreakdown()
         latency.llm_ms = (time.perf_counter() - started) * 1000
         return {
@@ -47,6 +51,23 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
     tool_text = json.dumps([t.model_dump() for t in tools], ensure_ascii=False) if tools else "(无)"
     intent = state.get("intent")
     strategy = state.get("strategy") or RetrievalStrategy.DIRECT
+
+    # AGENT paths can also rely solely on search_knowledge chunks; apply the
+    # same sufficiency gate when no policy document was already checked.
+    if strategy == RetrievalStrategy.AGENT and not chunks and tool_text != "(无)":
+        knowledge_evidence = _knowledge_evidence(tools)
+        if knowledge_evidence:
+            gate = await gate_evidence_text(state["user_query"], knowledge_evidence, llm)
+            latency = state.get("latency") or LatencyBreakdown()
+            latency.llm_ms = (time.perf_counter() - started) * 1000
+            if not gate.supported:
+                return {
+                    "final_answer": EVIDENCE_GAP_ANSWER,
+                    "citations": [],
+                    "refused": True,
+                    "refusal_reason": "evidence_gap",
+                    "latency": latency,
+                }
 
     # Multi-turn memory: the local gateway only accepts a single user message
     # (real multi-role turns are rejected with "Operation not supported"), so we
@@ -124,6 +145,12 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
 
 
 async def refuse_node(state: AgentState) -> dict:
+    if state.get("refusal_reason") == "evidence_gap":
+        return {
+            "final_answer": "当前资料未提供关于该情况的规定，无法确认，建议补充订单号或转人工核实。",
+            "refused": True,
+            "citations": [],
+        }
     return {
         "final_answer": "这个问题超出电商客服范围，我无法协助。如需购物、订单、物流或售后帮助，请换个问题。",
         "refused": True,
@@ -202,6 +229,40 @@ async def _generate_or_stream(llm: LLMProvider, messages: list[dict[str, str]]):
     return LLMResponse(content="".join(pieces), usage=TokenUsage(), model="")
 
 
+def _knowledge_evidence(tools: list) -> str:
+    """Collect policy chunks returned by search_knowledge in an AGENT plan."""
+    blocks: list[str] = []
+    for result in tools:
+        if result.name != "search_knowledge" or not result.success:
+            continue
+        output = result.output or {}
+        for item in output.get("chunks") or []:
+            if isinstance(item, dict):
+                blocks.append(
+                    f"[{item.get('chunk_id', '')}] {item.get('title', '')} / {item.get('section', '')}\n"
+                    f"{item.get('content', '')}"
+                )
+    return "\n\n".join(blocks[:6])
+
+
+def _pending_precheck_note(tools: list, query: str, action_tool: str = "") -> str:
+    """Surface read-only precheck results that block part of a write request."""
+    if action_tool != "cancel_order":
+        return ""
+    notes: list[str] = []
+    for result in tools:
+        if result.name != "get_order" or not result.success:
+            continue
+        output = result.output or {}
+        order_id = str(output.get("order_id") or "")
+        status = str(output.get("status") or "")
+        if order_id and status not in {"created", "paid"} and order_id in query:
+            note = f"订单 {order_id} 当前状态为 {status}，无法取消。"
+            if note not in notes:
+                notes.append(note)
+    return " ".join(notes)
+
+
 def _tool_fact_summary(tool_text: str) -> str:
     """Render compact facts from tool JSON without inventing any fields."""
     try:
@@ -236,8 +297,12 @@ def _tool_fact_summary(tool_text: str) -> str:
         for key in scalar_keys:
             if key in output and output[key] is not None:
                 facts.append(f"{key}={output[key]}")
-        items = output.get("items") or output.get("orders") or output.get("products")
-        if isinstance(items, list):
+        for key in ("items", "orders", "products"):
+            items = output.get(key)
+            if not isinstance(items, list):
+                continue
+            if not items:
+                facts.append(f"{key}=[]（未找到匹配记录）")
             for item in items[:3]:
                 if isinstance(item, dict):
                     piece = "、".join(

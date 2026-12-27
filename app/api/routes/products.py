@@ -21,7 +21,8 @@ page_router = APIRouter(tags=["products"])
 async def _load_products(container: AppContainer) -> list[Product]:
     async with container.session_factory() as db:
         rows = (await db.execute(select(ProductRow).order_by(ProductRow.sku))).scalars().all()
-        return [await OrderRepository(db).get_product(row.sku) for row in rows if row]
+        products = [await OrderRepository(db).get_product(row.sku) for row in rows if row]
+        return [product for product in products if product is not None]
 
 
 @router.get("/products", response_model=list[Product])

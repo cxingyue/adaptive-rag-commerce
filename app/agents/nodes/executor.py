@@ -107,8 +107,10 @@ async def executor_node(
     plan = state.get("plan")
     if plan is None:
         return {"tool_results": []}
-    if state.get("pending_action") and not state.get("confirm_action_id"):
-        return {"tool_results": []}
+    # Before confirmation, read-only checks still run so the answer can explain
+    # why one of several requested orders is not cancellable; only write steps
+    # wait for the user's approval.
+    pending_unconfirmed = bool(state.get("pending_action") and not state.get("confirm_action_id"))
 
     started = time.perf_counter()
     results: list[ToolResult] = []
@@ -133,6 +135,8 @@ async def executor_node(
         if not step.tool_name:
             continue
         tool = registry.get(step.tool_name)
+        if pending_unconfirmed and tool.risk in WRITE_RISKS:
+            continue
         confirmed = bool(state.get("confirm_action_id"))
         try:
             if tool.risk in WRITE_RISKS:

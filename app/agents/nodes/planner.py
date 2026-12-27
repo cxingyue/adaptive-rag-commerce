@@ -142,6 +142,12 @@ def _valid_arguments(tool, arguments: dict) -> bool:
     return True
 
 
+def _is_valid_step(step: PlanStep, registry: ToolRegistry, allowed: set[str]) -> bool:
+    if not step.tool_name or step.tool_name not in allowed:
+        return False
+    return _valid_arguments(registry.get(step.tool_name), step.arguments)
+
+
 def _sanitize_plan(
     plan: AgentPlan,
     registry: ToolRegistry,
@@ -150,12 +156,7 @@ def _sanitize_plan(
     names = set(registry.names())
     if allowed is not None:
         names = names & allowed
-    steps = [
-        step
-        for step in plan.steps
-        if (not step.tool_name or step.tool_name in names)
-        and _valid_arguments(registry.get(step.tool_name), step.arguments)
-    ]
+    steps = [step for step in plan.steps if _is_valid_step(step, registry, names)]
     return AgentPlan(steps=steps[:6], rationale=plan.rationale)
 
 
@@ -338,6 +339,16 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
                 # proposing an irreversible action that is guaranteed to fail.
                 step.tool_name = "get_order"
                 step.goal = "核对订单状态，判断是否可取消"
+                continue
+            if (
+                tool.name in {"create_return_request", "create_refund_request"}
+                and order is not None
+                and any(item.customized for item in order.items)
+            ):
+                # Customized goods are excluded from no-reason returns; never
+                # propose an irreversible request that policy forbids.
+                step.tool_name = "get_order"
+                step.goal = "核对定制商品限制，判断是否可申请无理由退货"
                 continue
             summary = _write_summary(tool.name, order)
             pending = ActionProposal(

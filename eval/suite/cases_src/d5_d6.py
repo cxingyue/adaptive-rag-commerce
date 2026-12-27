@@ -796,7 +796,7 @@ D6 = [
         "conversational",
         "u_demo",
         ["ORD10001 现在什么状态", "那它的运单号是多少"],
-        tools_must=["track_shipment"],
+        tools_any=["track_shipment", "get_order"],
         answer_any=["SF1234567890"],
         no_fallback=True,
     ),

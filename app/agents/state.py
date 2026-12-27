@@ -40,6 +40,7 @@ class AgentState(TypedDict, total=False):
     final_answer: str | None
     citations: list[Citation]
     refused: bool
+    refusal_reason: str
     error: str | None
     step_count: int
     token_usage: TokenUsage

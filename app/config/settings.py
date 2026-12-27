@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     qdrant_url: str = ""
     qdrant_collection: str = "cs_knowledge"
 
+    evidence_gate_enabled: bool = True
     retrieval_top_k_simple: int = 3
     retrieval_top_k_complex: int = 8
     rrf_k: int = 60

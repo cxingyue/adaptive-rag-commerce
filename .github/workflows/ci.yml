@@ -60,3 +60,8 @@ jobs:
           --cov=app --cov=eval
           --cov-report=term:skip-covered
           --cov-fail-under=70
+
+      # Offline suite_v1 integrity check; live LLM replay (eval.suite.harness)
+      # stays local/manual because it needs model weights and an API key.
+      - name: Eval suite integrity
+        run: python -m eval.suite.validate

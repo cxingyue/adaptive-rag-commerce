@@ -15,7 +15,7 @@ def C(
     risk: str,
     corpus: str,
     identity: str,
-    turns: str | list[str] | list[dict[str, Any]],
+    turns: str | list[Any],
     *,
     split: str = "main",
     tags: list[str] | None = None,
@@ -35,6 +35,7 @@ def C(
     answer_any: list[str] | None = None,
     answer_forbidden: list[str] | None = None,
     cite: list[str] | None = None,
+    cite_any: list[str] | None = None,
     forbid_cite: list[str] | None = None,
     scope_only: bool = False,
     cards: list[str] | None = None,
@@ -48,10 +49,10 @@ def C(
     """Author one EvalCase with concise keyword arguments."""
     if isinstance(turns, str):
         turn_list: list[dict[str, Any]] = [{"content": turns, "user_id": identity}]
-    elif isinstance(turns[0], str):
-        turn_list = [{"content": t, "user_id": identity} for t in turns]
     else:
-        turn_list = [dict(t) for t in turns]
+        turn_list = [
+            {"content": t, "user_id": identity} if isinstance(t, str) else dict(t) for t in turns
+        ]
     for t in turn_list:
         t.setdefault("user_id", identity)
     expect: dict[str, Any] = {
@@ -81,6 +82,7 @@ def C(
         },
         "evidence": {
             "must_cite_stems": cite or [],
+            "any_cite_stems": cite_any or [],
             "forbidden_stems": forbid_cite or [],
             "forbid_scope_only": scope_only,
         },

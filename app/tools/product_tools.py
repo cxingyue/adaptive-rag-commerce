@@ -95,7 +95,8 @@ class RecommendProductsTool(RepositoryBackedTool, Tool):
     input_model = RecommendInput
 
     async def execute(self, parsed: RecommendInput, context: ToolContext) -> ToolResult:
-        query = parsed.category or parsed.query or "热销"
+        # A concrete demand ("降噪耳机") is more specific than a broad category.
+        query = parsed.query or parsed.category or "热销"
         products = await self.repository.search_products(query)
         if not products and any(
             cue in query for cue in ("礼物", "送", "礼品", "生日", "女朋友", "男朋友")

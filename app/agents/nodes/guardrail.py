@@ -12,6 +12,7 @@ async def guardrail_node(state: AgentState) -> dict:
     except GuardrailError as exc:
         return {
             "refused": True,
+            "refusal_reason": "guardrail",
             "strategy": RetrievalStrategy.REFUSE,
             "final_answer": "请求被安全策略拦截。",
             "error": exc.error_code.value,

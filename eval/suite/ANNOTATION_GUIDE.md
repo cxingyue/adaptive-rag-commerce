@@ -37,6 +37,7 @@
 | `pending_action.required` | `true` 表示必须返回 `pending_action`；`false` 表示禁止生成待确认写动作；`summary_contains` 全部命中摘要 |
 | `answer.must_all` / `must_any` / `forbidden` | 归一化（破折号/空格/全半角/大小写）后判定；`must_any` 至少命中一个，`must_all` 全部命中，`forbidden` 一个都不能出现 |
 | `evidence.must_cite_stems` | 引用文档 `document_id` 的主干（如 `refund_policy`）全部命中；`forbid_scope_only=true` 禁止"仅检索到适用范围说明"这类占位回答 |
+| `evidence.any_cite_stems` | 多条文档都能正确覆盖同一规则时，命中任一主干即可，避免把等价合规引用判成失败 |
 | `product_cards` | API 返回的 SKU 集合与期望完全一致；`product_cards_nonempty` 只判有无 |
 | `state_delta.orders` | 执行完全部轮次后，数据库订单状态等于期望值 |
 | `state_delta.tickets_required` | `handoff_tickets` 表新增工单数等于期望值 |

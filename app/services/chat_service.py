@@ -116,9 +116,19 @@ def _node_detail(node: str, state: dict, settings: Settings | None = None) -> di
         if strategy is not None:
             detail["strategy"] = strategy.value
         debug = state.get("retrieval_debug") or {}
-        for key in ("top_k", "candidates", "kept", "hop_count"):
+        for key in (
+            "top_k",
+            "candidates",
+            "kept",
+            "hop_count",
+            "search_query",
+            "evidence_gate",
+            "missing_condition",
+        ):
             if key in debug:
                 detail[key] = debug[key]
+        if state.get("refusal_reason") == "evidence_gap":
+            detail["refusal_reason"] = "evidence_gap"
         if debug.get("hops"):
             detail["hops"] = [
                 {

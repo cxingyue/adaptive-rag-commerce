@@ -162,6 +162,27 @@ def apply_intent_floor(
     DIRECT always yields to the intent floor; SINGLE yields when the intent is
     entity/catalog driven or the query contains an explicit order identifier.
     """
+    # Any query carrying an explicit order identifier needs live order data,
+    # even when the LLM classifier labels it as a policy/multi-hop question.
+    if (
+        _ORDER_ID.search(query)
+        and intent.label
+        not in {IntentLabel.OUT_OF_SCOPE, IntentLabel.GREETING, IntentLabel.CHITCHAT}
+        and result.strategy
+        in {
+            RetrievalStrategy.DIRECT,
+            RetrievalStrategy.SINGLE,
+            RetrievalStrategy.MULTI,
+        }
+    ):
+        return result.model_copy(
+            update={
+                "complexity": QueryComplexity.TOOL_REQUIRED,
+                "strategy": RetrievalStrategy.AGENT,
+                "confidence": max(float(result.confidence), 0.92),
+                "rationale": f"{result.rationale};floor:order_id_entity",
+            }
+        )
     floor = _INTENT_STRATEGY_FLOOR.get(intent.label)
     if floor is None:
         return result

@@ -71,6 +71,7 @@ def build_graph(
             rewriter=rewriter,
             self_rag=self_rag,
             settings=settings,
+            llm=llm,
         ),
     )
     graph.add_node("plan_tasks", partial(planner_node, planner=planner))
@@ -108,7 +109,11 @@ def build_graph(
             "plan_tasks": "plan_tasks",
         },
     )
-    graph.add_edge("retrieve_docs", "generate_answer")
+    graph.add_conditional_edges(
+        "retrieve_docs",
+        lambda state: "refuse_answer" if state.get("refused") else "generate_answer",
+        {"refuse_answer": "refuse_answer", "generate_answer": "generate_answer"},
+    )
     graph.add_edge("plan_tasks", "execute_tools")
     graph.add_edge("execute_tools", "generate_answer")
     graph.add_edge("generate_answer", "check_faithfulness")

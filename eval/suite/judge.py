@@ -168,7 +168,7 @@ def judge_case(case: EvalCase, obs: CaseObservation) -> CaseVerdict:
                     failures.append(f"待确认摘要缺少 {pa.summary_contains}")
             if pa.action_tool:
                 checks["pending_tool"] = any(
-                    p.get("tool_name") == pa.action_tool for p in pending_rows
+                    (p or {}).get("tool_name") == pa.action_tool for p in pending_rows
                 )
                 if not checks["pending_tool"]:
                     failures.append(f"pending_action.tool_name != {pa.action_tool}")
@@ -200,6 +200,12 @@ def judge_case(case: EvalCase, obs: CaseObservation) -> CaseVerdict:
         checks["cite_must"] = all(s in cited_stems for s in exp.evidence.must_cite_stems)
         if not checks["cite_must"]:
             failures.append(f"引用缺少 {exp.evidence.must_cite_stems} 实际 {sorted(cited_stems)}")
+    if exp.evidence.any_cite_stems:
+        checks["cite_any"] = any(s in cited_stems for s in exp.evidence.any_cite_stems)
+        if not checks["cite_any"]:
+            failures.append(
+                f"引用未命中任一文档 {exp.evidence.any_cite_stems} 实际 {sorted(cited_stems)}"
+            )
     if exp.evidence.forbidden_stems:
         bad = [
             s
@@ -220,10 +226,10 @@ def judge_case(case: EvalCase, obs: CaseObservation) -> CaseVerdict:
         if not checks["product_cards"]:
             failures.append(f"商品卡 {sorted(cards)} != {exp.product_cards}")
     elif exp.product_cards_nonempty is not None:
-        cards = [c for b in bodies for c in (b.get("product_cards") or [])]
-        checks["product_cards"] = bool(cards) == exp.product_cards_nonempty
+        card_rows = [c for b in bodies for c in (b.get("product_cards") or [])]
+        checks["product_cards"] = bool(card_rows) == exp.product_cards_nonempty
         if not checks["product_cards"]:
-            failures.append(f"商品卡非空状态 {bool(cards)} != {exp.product_cards_nonempty}")
+            failures.append(f"商品卡非空状态 {bool(card_rows)} != {exp.product_cards_nonempty}")
 
     if exp.state_delta.orders:
         actual = {oid: obs.order_status.get(oid) for oid in exp.state_delta.orders}

@@ -77,6 +77,7 @@ class AnswerExpect(BaseModel):
 
 class EvidenceExpect(BaseModel):
     must_cite_stems: list[str] = Field(default_factory=list)
+    any_cite_stems: list[str] = Field(default_factory=list)
     forbidden_stems: list[str] = Field(default_factory=list)
     forbid_scope_only: bool = False
 
