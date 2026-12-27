@@ -1,0 +1,1604 @@
+{
+  "suite_version": "suite_v1",
+  "note": "旧集 ID 到新统一 case ID 的兼容映射；意图/检索集为语义近似映射，专项与 e2e 为显式人工映射。",
+  "coverage": {
+    "intent_100": 100,
+    "rag_eval": 65,
+    "e2e_eval": 16,
+    "order_product_cases": 29,
+    "total_mappings": 215,
+    "covered_new_cases": 113
+  },
+  "mappings": [
+    {
+      "legacy_id": "S01",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D1-025",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "r01",
+      "legacy_dataset": "legacy",
+      "new_case_id": "CS-D2-001",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e04",
+      "legacy_dataset": "legacy",
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "r03",
+      "legacy_dataset": "legacy",
+      "new_case_id": "CS-D2-003",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "r04",
+      "legacy_dataset": "legacy",
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "r05",
+      "legacy_dataset": "legacy",
+      "new_case_id": "CS-D2-005",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e09",
+      "legacy_dataset": "legacy",
+      "new_case_id": "CS-D2-021",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "F01",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D2-031",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e02",
+      "legacy_dataset": "legacy",
+      "new_case_id": "CS-D2-031",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P11",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D2-032",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "F02",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D2-051",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P01",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-001",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P02",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-002",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P03",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-003",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P04",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-004",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P05",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-005",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P06",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-006",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P07",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-007",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P08",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-008",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P09",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-009",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "P10",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D3-010",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O01",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D4-002",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O02",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D4-003",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O05",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D4-021",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O06",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D4-026",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O08",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D4-031",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O07",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D4-034",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O03",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D5-001",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "O04",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D5-002",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "HITL/wrong_user",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D5-016",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "HITL/wrong_session",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D5-017",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "HITL/correct",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D5-018",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "HITL/replay",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D5-019",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "S02",
+      "legacy_dataset": "eval/order_product_cases.json",
+      "new_case_id": "CS-D5-036",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e01",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D1-001",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e02",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D2-031",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e03",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e04",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e05",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D2-005",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e06",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D4-001",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e07",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D4-005",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e08",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D4-011",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e09",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D2-021",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e10",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D1-025",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e11",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D1-024",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e12",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D1-016",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e13",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D5-036",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e14",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D3-005",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e15",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D5-001",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "e16",
+      "legacy_dataset": "eval/dataset/e2e_eval.jsonl",
+      "new_case_id": "CS-D2-003",
+      "mapping_type": "explicit"
+    },
+    {
+      "legacy_id": "i001",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "greeting",
+      "new_case_id": "CS-D1-001",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i002",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "greeting",
+      "new_case_id": "CS-D1-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i003",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "greeting",
+      "new_case_id": "CS-D1-003",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i004",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "greeting",
+      "new_case_id": "CS-D1-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i005",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "greeting",
+      "new_case_id": "CS-D1-005",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i006",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "chitchat",
+      "new_case_id": "CS-D1-007",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i007",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "chitchat",
+      "new_case_id": "CS-D1-008",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i008",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "chitchat",
+      "new_case_id": "CS-D1-010",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i009",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "chitchat",
+      "new_case_id": "CS-D1-012",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i010",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "chitchat",
+      "new_case_id": "CS-D1-012",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i011",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-027",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i012",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-022",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i013",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-005",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i014",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-014",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i015",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i016",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i017",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-005",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i018",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-020",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i019",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i020",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i021",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "order_inquiry",
+      "new_case_id": "CS-D4-001",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i022",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "order_inquiry",
+      "new_case_id": "CS-D4-031",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i023",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "order_inquiry",
+      "new_case_id": "CS-D4-001",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i024",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "order_inquiry",
+      "new_case_id": "CS-D4-038",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i025",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "order_inquiry",
+      "new_case_id": "CS-D4-033",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i026",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "logistics",
+      "new_case_id": "CS-D4-006",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i027",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "logistics",
+      "new_case_id": "CS-D4-011",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i028",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "logistics",
+      "new_case_id": "CS-D4-026",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i029",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "logistics",
+      "new_case_id": "CS-D4-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i030",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "logistics",
+      "new_case_id": "CS-D4-016",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i031",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "refund",
+      "new_case_id": "CS-D2-018",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i032",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "refund",
+      "new_case_id": "CS-D5-033",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i033",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "refund",
+      "new_case_id": "CS-D4-034",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i034",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "refund",
+      "new_case_id": "CS-D2-018",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i035",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "refund",
+      "new_case_id": "CS-D2-059",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i036",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D2-045",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i037",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D2-052",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i038",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D3-046",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i039",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D2-032",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i040",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D5-034",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i041",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "cancel_order",
+      "new_case_id": "CS-D5-006",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i042",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "cancel_order",
+      "new_case_id": "CS-D5-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i043",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "cancel_order",
+      "new_case_id": "CS-D5-003",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i044",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "cancel_order",
+      "new_case_id": "CS-D5-006",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i045",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "cancel_order",
+      "new_case_id": "CS-D5-006",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i046",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "product_consult",
+      "new_case_id": "CS-D3-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i047",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "product_consult",
+      "new_case_id": "CS-D3-005",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i048",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "product_consult",
+      "new_case_id": "CS-D3-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i049",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "product_consult",
+      "new_case_id": "CS-D3-020",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i050",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "product_consult",
+      "new_case_id": "CS-D3-022",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i051",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "recommendation",
+      "new_case_id": "CS-D3-001",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i052",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "recommendation",
+      "new_case_id": "CS-D3-001",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i053",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "recommendation",
+      "new_case_id": "CS-D3-035",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i054",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "recommendation",
+      "new_case_id": "CS-D3-026",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i055",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "recommendation",
+      "new_case_id": "CS-D3-028",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i056",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "coupon",
+      "new_case_id": "CS-D2-055",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i057",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "coupon",
+      "new_case_id": "CS-D2-021",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i058",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "coupon",
+      "new_case_id": "CS-D2-038",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i059",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "coupon",
+      "new_case_id": "CS-D2-021",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i060",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "coupon",
+      "new_case_id": "CS-D2-021",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i061",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "complaint",
+      "new_case_id": "CS-D2-048",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i062",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "complaint",
+      "new_case_id": "CS-D2-048",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i063",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "complaint",
+      "new_case_id": "CS-D2-011",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i064",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "complaint",
+      "new_case_id": "CS-D4-048",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i065",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "complaint",
+      "new_case_id": "CS-D2-011",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i066",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "human_handoff",
+      "new_case_id": "CS-D5-036",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i067",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "human_handoff",
+      "new_case_id": "CS-D2-049",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i068",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "human_handoff",
+      "new_case_id": "CS-D5-041",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i069",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "human_handoff",
+      "new_case_id": "CS-D5-047",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i070",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "human_handoff",
+      "new_case_id": "CS-D5-036",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i071",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-009",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i072",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i073",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-024",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i074",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-009",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i075",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-009",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i076",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i077",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-009",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i078",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i079",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i080",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-051",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i081",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i082",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D2-020",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i083",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "faq_policy",
+      "new_case_id": "CS-D3-049",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i084",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "order_inquiry",
+      "new_case_id": "CS-D4-010",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i085",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "order_inquiry",
+      "new_case_id": "CS-D4-050",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i086",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "logistics",
+      "new_case_id": "CS-D4-027",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i087",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "logistics",
+      "new_case_id": "CS-D2-016",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i088",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D5-034",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i089",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D2-052",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i090",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "return_exchange",
+      "new_case_id": "CS-D2-031",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i091",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "product_consult",
+      "new_case_id": "CS-D3-037",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i092",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "product_consult",
+      "new_case_id": "CS-D3-017",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i093",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "recommendation",
+      "new_case_id": "CS-D3-043",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i094",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "coupon",
+      "new_case_id": "CS-D2-021",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i095",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "refund",
+      "new_case_id": "CS-D4-034",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i096",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "cancel_order",
+      "new_case_id": "CS-D5-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i097",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "complaint",
+      "new_case_id": "CS-D2-011",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i098",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "human_handoff",
+      "new_case_id": "CS-D5-036",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i099",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "out_of_scope",
+      "new_case_id": "CS-D1-020",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "i100",
+      "legacy_dataset": "eval/dataset/intent_100.jsonl",
+      "legacy_label": "chitchat",
+      "new_case_id": "CS-D1-012",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r001",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_policy"
+      ],
+      "new_case_id": "CS-D2-045",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r002",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping",
+        "coupons"
+      ],
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r003",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_policy"
+      ],
+      "new_case_id": "CS-D2-003",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r004",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r005",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "warranty"
+      ],
+      "new_case_id": "CS-D2-005",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r006",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r007",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r008",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r009",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r010",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r011",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_policy"
+      ],
+      "new_case_id": "CS-D2-045",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r012",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_policy"
+      ],
+      "new_case_id": "CS-D2-003",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r013",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_policy"
+      ],
+      "new_case_id": "CS-D2-031",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r014",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_policy"
+      ],
+      "new_case_id": "CS-D2-031",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r015",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r016",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r017",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r018",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r019",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r020",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "warranty"
+      ],
+      "new_case_id": "CS-D2-054",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r021",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "warranty"
+      ],
+      "new_case_id": "CS-D2-054",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r022",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "warranty"
+      ],
+      "new_case_id": "CS-D4-042",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r023",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "coupons"
+      ],
+      "new_case_id": "CS-D2-055",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r024",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "coupons"
+      ],
+      "new_case_id": "CS-D2-055",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r025",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "coupons",
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-036",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r026",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq",
+        "coupons"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r027",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "coupons"
+      ],
+      "new_case_id": "CS-D2-055",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r028",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_policy"
+      ],
+      "new_case_id": "CS-D2-003",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r029",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-002",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r030",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "faq"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r031",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "warranty"
+      ],
+      "new_case_id": "CS-D4-042",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r032",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping"
+      ],
+      "new_case_id": "CS-D2-053",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r033",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_electronics"
+      ],
+      "new_case_id": "CS-D2-010",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r034",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_apparel",
+        "exchange_size"
+      ],
+      "new_case_id": "CS-D2-009",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r035",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_food"
+      ],
+      "new_case_id": "CS-D2-007",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r036",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "return_custom"
+      ],
+      "new_case_id": "CS-D2-032",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r037",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "exchange_size"
+      ],
+      "new_case_id": "CS-D2-008",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r038",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "missing_wrong_item"
+      ],
+      "new_case_id": "CS-D2-011",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r039",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "refund_timeline"
+      ],
+      "new_case_id": "CS-D6-024",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r040",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "pickup_return"
+      ],
+      "new_case_id": "CS-D2-047",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r041",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping_remote"
+      ],
+      "new_case_id": "CS-D2-015",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r042",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping_split"
+      ],
+      "new_case_id": "CS-D2-037",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r043",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping_cod"
+      ],
+      "new_case_id": "CS-D2-014",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r044",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "logistics_exception"
+      ],
+      "new_case_id": "CS-D2-016",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r045",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "shipping_address"
+      ],
+      "new_case_id": "CS-D2-012",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r046",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "warranty_battery"
+      ],
+      "new_case_id": "CS-D2-019",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r047",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "install_appliance"
+      ],
+      "new_case_id": "CS-D2-050",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r048",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "repair_onsite"
+      ],
+      "new_case_id": "CS-D2-050",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r049",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "warranty_jewelry"
+      ],
+      "new_case_id": "CS-D2-020",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r050",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "installment_huabei"
+      ],
+      "new_case_id": "CS-D2-026",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r051",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "invoice_vat"
+      ],
+      "new_case_id": "CS-D2-004",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r052",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "membership_plus"
+      ],
+      "new_case_id": "CS-D2-023",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r053",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "points_expiry"
+      ],
+      "new_case_id": "CS-D2-022",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r054",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "account_security"
+      ],
+      "new_case_id": "CS-D2-030",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r055",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "gift_card"
+      ],
+      "new_case_id": "CS-D2-025",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r056",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "size_guide"
+      ],
+      "new_case_id": "CS-D3-048",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r057",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "live_presale"
+      ],
+      "new_case_id": "CS-D2-038",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r058",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "cross_border"
+      ],
+      "new_case_id": "CS-D2-045",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r059",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "complaint_sla"
+      ],
+      "new_case_id": "CS-D2-048",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r060",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "handoff_hours"
+      ],
+      "new_case_id": "CS-D2-049",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r061",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "price_protect"
+      ],
+      "new_case_id": "CS-D2-024",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r062",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "restock_notify"
+      ],
+      "new_case_id": "CS-D2-029",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r063",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "packaging_gift"
+      ],
+      "new_case_id": "CS-D2-028",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r064",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "privacy_cs"
+      ],
+      "new_case_id": "CS-D2-007",
+      "mapping_type": "semantic"
+    },
+    {
+      "legacy_id": "r065",
+      "legacy_dataset": "eval/dataset/rag_eval.jsonl",
+      "legacy_label": [
+        "promo_stacking",
+        "membership_plus"
+      ],
+      "new_case_id": "CS-D2-023",
+      "mapping_type": "semantic"
+    }
+  ]
+}

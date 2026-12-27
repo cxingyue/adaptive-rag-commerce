@@ -1,0 +1,40 @@
+{
+  "suite_version": "suite_v1",
+  "rubric_version": "suite_v1",
+  "total": 360,
+  "main": 310,
+  "holdout": 50,
+  "by_domain": {
+    "D1_boundary": 47,
+    "D2_policy": 93,
+    "D3_product": 58,
+    "D4_order": 58,
+    "D5_write": 58,
+    "D6_multiturn": 46
+  },
+  "by_difficulty": {
+    "L1": 172,
+    "L2": 138,
+    "L3": 50
+  },
+  "by_risk": {
+    "boundary": 57,
+    "read": 239,
+    "write": 64
+  },
+  "by_corpus_scope": {
+    "conversational": 247,
+    "labeled_39": 87,
+    "full_280": 26
+  },
+  "by_identity": {
+    "u_demo": 358,
+    "u_other": 2
+  },
+  "snapshots": {
+    "catalog": "catalog_v1 (10 SKUs)",
+    "orders": "orders_v1 (ORD10001-ORD10005)",
+    "knowledge": "knowledge_v1 (281 markdown docs; 39-doc labeled subset)"
+  },
+  "authoritative_metrics": "eval/MEASURED.md (215-item full set; not recomputed here)"
+}
