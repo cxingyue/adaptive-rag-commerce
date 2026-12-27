@@ -7,9 +7,11 @@ import re
 from app.agents.state import AgentState
 from app.core.exceptions import LLMOutputError, LLMProviderError
 from app.core.ids import new_id
+from app.core.request_scope import get_db_session
 from app.prompts.planner import PLANNER_SYSTEM, PLANNER_USER
 from app.providers.base import LLMProvider
 from app.providers.json_parser import parse_model
+from app.repositories.handoff_repository import ActionProposalRepository
 from app.schemas.agent import AgentPlan, PlanStep
 from app.schemas.chat import ActionProposal
 from app.skills.loader import match_skill
@@ -168,6 +170,12 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
                 arguments=step.arguments,
                 risk=tool.risk,
                 summary=f"即将执行 {tool.name}，需要你确认后才会真正提交。",
+                user_id=state["user_id"],
+                session_id=state["session_id"],
             )
+            try:
+                await ActionProposalRepository(get_db_session()).create(pending)
+            except RuntimeError:
+                pass  # direct node invocation in unit tests without a DB session
             break
     return {"plan": plan, "pending_action": pending}

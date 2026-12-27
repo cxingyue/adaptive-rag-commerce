@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from app.core.enums import IntentLabel, QueryComplexity, RetrievalStrategy, ToolRisk
 from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.schemas.order import Product
 from app.schemas.retrieval import Citation
 
 
@@ -33,6 +34,12 @@ class ActionProposal(BaseModel):
     arguments: dict[str, Any]
     risk: ToolRisk
     summary: str
+    user_id: str = ""
+    session_id: str = ""
+
+
+class ProductCard(Product):
+    """A product surfaced by a tool call, rendered as a clickable card in the UI."""
 
 
 class ChatResponse(BaseModel):
@@ -43,6 +50,7 @@ class ChatResponse(BaseModel):
     complexity: QueryComplexity | None = None
     strategy: RetrievalStrategy | None = None
     citations: list[Citation] = Field(default_factory=list)
+    product_cards: list[ProductCard] = Field(default_factory=list)
     pending_action: ActionProposal | None = None
     refused: bool = False
     error_code: str | None = None

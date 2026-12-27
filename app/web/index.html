@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Adaptive-RAG 智能客服</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" href="/favicon.png">
 <style>
   :root{
@@ -16,7 +17,7 @@
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
   body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);overflow:hidden}
-  .app{display:flex;flex-direction:column;height:100%}
+  .app{display:flex;flex-direction:column;height:100%;position:relative}
 
   header{display:flex;align-items:center;gap:12px;padding:13px 22px;border-bottom:1px solid var(--line);background:var(--card);flex:none}
   .logo{width:38px;height:38px;flex:none}
@@ -27,8 +28,41 @@
   .status{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);background:var(--soft);padding:6px 11px;border-radius:20px}
   .dot{width:7px;height:7px;border-radius:50%;background:#4a9d7f}
   .dot.off{background:var(--rose)}
+  .hdr-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
   .trace-toggle{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:7px 12px;border-radius:9px;cursor:pointer;font-size:11.5px;transition:.15s}
   .trace-toggle:hover,.trace-toggle.on{border-color:var(--green-line);color:var(--green);background:var(--green-soft)}
+  .tkt-toggle{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:7px 12px;border-radius:9px;cursor:pointer;font-size:11.5px;transition:.15s}
+  .tkt-toggle:hover{border-color:var(--green-line);color:var(--green);background:var(--green-soft)}
+  .tkt-badge{display:inline-block;min-width:16px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--amber-soft);color:var(--amber);font-size:10px;text-align:center}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px}
+  .pcard{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--soft);text-decoration:none;color:inherit;transition:.15s}
+  .pcard:hover{border-color:var(--green-line);background:var(--green-soft);transform:translateY(-1px)}
+  .pcard img{width:56px;height:56px;border-radius:8px;flex:none}
+  .pcard .pb{min-width:0;flex:1}
+  .pcard .pn{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pcard .pp{font-size:12px;color:var(--green);font-weight:600;margin:3px 0}
+  .pcard .pm{font-size:10px;color:var(--dim)}
+  .prod-link{color:var(--green);text-decoration:none;border-bottom:1px dashed var(--green-line)}
+  .prod-link:hover{background:var(--green-soft)}
+  .pending .pbind{font-size:10.5px;color:var(--muted);margin-bottom:6px;font-family:var(--font-mono,monospace)}
+  .tkt-mask{position:absolute;inset:0;background:rgba(43,51,47,.28);display:none;z-index:50}
+  .tkt-mask.open{display:block}
+  .tkt-drawer{position:absolute;top:0;right:0;bottom:0;width:min(460px,92vw);background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;box-shadow:-8px 0 28px rgba(43,51,47,.08)}
+  .tkt-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .tkt-head b{font-size:14px}.tkt-head .doc-close{margin-left:auto}
+  .tkt-body{flex:1;overflow-y:auto;padding:16px 20px}
+  .tkt-item{padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;cursor:pointer;background:var(--bg)}
+  .tkt-item:hover{border-color:var(--green-line);background:var(--green-soft)}
+  .tkt-item .r1{display:flex;align-items:center;gap:8px;font-size:12px}
+  .tkt-item .r1 b{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tkt-item .r2{font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.6}
+  .tkt-status{font-size:10px;padding:2px 8px;border-radius:6px;background:var(--amber-soft);color:var(--amber)}
+  .tkt-status.claimed{background:var(--green-soft);color:var(--green)}
+  .tkt-status.closed{background:var(--soft);color:var(--muted)}
+  .tkt-detail{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg);margin-bottom:14px;font-size:12px;line-height:1.8}
+  .tkt-detail .row{border-bottom:1px solid var(--line);padding:6px 0;display:flex;gap:10px}
+  .tkt-detail .row span{color:var(--muted);min-width:64px}
+  .tkt-acts{display:flex;gap:8px;margin-top:10px}
 
   .cols{display:flex;flex:1;min-height:0;--sidebar-w:238px;--trace-w:326px;--doc-w:360px}
   .resizer{width:5px;flex:none;cursor:col-resize;position:relative;z-index:10;background:transparent}
@@ -180,7 +214,10 @@
   <div class="logo"><img src="/favicon.png" alt=""></div>
   <div class="brand"><b>Adaptive-RAG 智能客服</b><span>多智能体 · 自适应检索 · 电商售后演示</span></div>
   <div class="status"><span class="dot" id="dot"></span><span id="statusText">连接中…</span></div>
-  <button class="trace-toggle on" id="traceToggle">◧ 执行轨迹</button>
+  <div class="hdr-actions">
+    <button class="tkt-toggle" id="tktToggle">人工队列<span class="tkt-badge" id="tktCount">0</span></button>
+    <button class="trace-toggle on" id="traceToggle">◧ 执行轨迹</button>
+  </div>
 </header>
 <div class="cols" id="cols">
   <aside class="sidebar" id="sidebar">
@@ -201,6 +238,8 @@
             <button class="qcard" data-q="取消订单ORD10003">取消订单 ORD10003<small>工具调用 · 人工确认 HITL</small></button>
             <button class="qcard" data-q="查一下订单ORD10001的物流">查订单 ORD10001 的物流<small>意图识别 · 工具调用</small></button>
             <button class="qcard" data-q="你们支持花呗分期吗">你们支持花呗分期吗<small>知识库检索 · 单跳回答</small></button>
+            <button class="qcard" data-q="推荐一款降噪耳机，发我商品链接">推荐降噪耳机并发商品链接<small>商品卡片 · 真实详情页</small></button>
+            <button class="qcard" data-q="我要转人工处理退款争议">我要转人工处理退款争议<small>人工工单 · 队列交接</small></button>
           </div>
         </div>
       </div>
@@ -228,6 +267,12 @@
     <div class="doc-head"><b id="docTitle">文档原文</b><button class="doc-close" id="docClose">×</button></div>
     <div class="doc-body" id="docBody"></div>
   </aside>
+</div>
+<div class="tkt-mask" id="tktMask">
+  <div class="tkt-drawer">
+    <div class="tkt-head"><b>人工客服队列</b><button class="doc-close" id="tktClose">×</button></div>
+    <div class="tkt-body" id="tktBody">加载中…</div>
+  </div>
 </div>
 </div>
 <script>
@@ -259,6 +304,8 @@ function renderMd(text){
   // chunk citations like [points_expiry_36de1059_02]
   s = s.replace(/\[([a-z0-9_]+_[a-f0-9]{8}_\d{2})\]/g, (m,id)=>
     `<button class="cite-ref" data-chunk="${id}" title="查看原文">${esc(m.slice(1,-1).split('_').slice(0,-2).join('_'))}<span class="ci">↗</span></button>`);
+  s = s.replace(/\[([^\]]+)\]\((\/products\/[A-Za-z0-9_-]+)\)/g,
+    (m,label,href)=>`<a class="prod-link" href="${href}" target="_blank" rel="noopener">${label} ↗</a>`);
   s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   const lines = s.split('\n');
   let out='', inList=false, listTag='';
@@ -406,6 +453,8 @@ function fillStep(node,detail){
       html+=`<span class="kv"><span class="tag ${c.success?'ok':'fail'}">${c.success?'✓':'✗'} ${esc(c.tool||'')}</span> <span class="k">${esc(c.risk||'')}</span>${c.error?' '+esc(c.error):''}</span>`;
       if(c.fallback_from) html+=`<span class="kv"><span class="tag fail">⚠ ${esc(c.fallback_from)} 失败 → 降级到 ${esc(c.tool||'')}</span></span>`;
       if((c.output_keys||[]).length) html+=`<span class="kv"><span class="k">返回字段：</span>${(c.output_keys||[]).map(esc).join(', ')}</span>`;
+      if(c.ticket_id) html+=`<span class="kv"><span class="tag doc">工单 ${esc(c.ticket_id)}</span> 触发 ${esc(c.trigger||'user_request')}</span>`;
+      if((c.skus||[]).length) html+=`<span class="kv"><span class="k">商品 SKU：</span>${(c.skus||[]).map(esc).join(', ')}</span>`;
     });
     if(!(detail.calls||[]).length) html='<span class="kv">无工具调用</span>';
   }
@@ -437,9 +486,15 @@ function metaHtml(b){
   const chips=[`<span class="chip strategy ${esc(st)}">策略 · ${esc(STRAT[st]||st)}</span>`,`<span class="chip">意图 <b>${esc(b.intent||'-')}</b></span>`,`<span class="chip">耗时 <b>${((lat.total_ms||0)/1000).toFixed(1)}s</b></span>`];
   let cites=''; const cs=b.citations||[];
   if(cs.length) cites=`<details class="cites" open><summary>引用来源 ${cs.length} 条 · 点击查看原文</summary>`+cs.map(c=>`<button class="cite" data-chunk="${esc(c.chunk_id)}" title="点击查看原文"><b>${esc(c.section||c.title||c.document_id)}</b><span class="cite-file">${esc(c.document_id)} ↗</span></button>`).join('')+'</details>';
+  let cards=''; const pcs=b.product_cards||[];
+  if(pcs.length) cards=`<div class="cards">`+pcs.map(p=>`<a class="pcard" href="${esc(p.product_url||'/products/'+p.sku)}" target="_blank" rel="noopener"><img src="${esc(p.image_url||'')}" alt=""><div class="pb"><div class="pn">${esc(p.name)}</div><div class="pp">¥${((p.price_cents||0)/100).toFixed(2)}</div><div class="pm">${esc(p.sku)} · ${p.inventory>0?'有货 '+p.inventory:'暂时无货'}</div></div></a>`).join('')+`</div>`;
   let pending='';
-  if(b.pending_action&&b.pending_action.action_id) pending=`<div class="pending"><div class="t">⚠ 待确认：${esc(b.pending_action.summary||b.pending_action.tool_name)}</div><div class="acts"><button class="btn btn-ok" data-confirm="yes" data-action-id="${esc(b.pending_action.action_id)}">确认执行</button><button class="btn btn-no" data-confirm="no">取消</button></div></div>`;
-  return `<div class="meta">${chips.join('')}</div>${cites}${pending}`;
+  if(b.pending_action&&b.pending_action.action_id){
+    const pa=b.pending_action;
+    const bind=pa.user_id?`<div class="pbind">用户 ${esc(pa.user_id)} · 会话 ${esc((pa.session_id||'').slice(0,14))} · ${esc(pa.tool_name)} ${esc(JSON.stringify(pa.arguments||{}))}</div>`:'';
+    pending=`<div class="pending"><div class="t">⚠ 待确认：${esc(pa.summary||pa.tool_name)}</div>${bind}<div class="acts"><button class="btn btn-ok" data-confirm="yes" data-action-id="${esc(pa.action_id)}">确认执行</button><button class="btn btn-no" data-confirm="no">取消</button></div></div>`;
+  }
+  return `<div class="meta">${chips.join('')}</div>${cites}${cards}${pending}`;
 }
 async function ask(message,confirmId){
   if(busy) return;
@@ -476,7 +531,7 @@ async function ask(message,confirmId){
             if(yes) ask('确认',btn.dataset.actionId||null);
             else addMsg('user','取消');
           });
-          loadSessions();
+          loadSessions(); loadTickets();
         }
       }
     }
@@ -500,6 +555,36 @@ $('#traceToggle').onclick=()=>{
   $('#traceToggle').classList.toggle('on',!p.classList.contains('hidden'));
 };
 $('#clearTrace').onclick=resetTrace;
+
+// Human handoff ticket queue
+const tktMask=$('#tktMask'), tktBody=$('#tktBody');
+async function loadTickets(){
+  try{
+    const r=await fetch(API+'/tickets'); const list=await r.json();
+    $('#tktCount').textContent=String(list.filter(t=>t.status!=='closed').length);
+    if(!tktMask.classList.contains('open')) return;
+    if(!list.length){ tktBody.innerHTML='<div style="color:var(--dim);font-size:12px;text-align:center;margin-top:40px">暂无人工工单<br>用户明确要求转人工或触发交接时会在这里生成工单。</div>'; return; }
+    tktBody.innerHTML=list.map(t=>`<div class="tkt-item" data-ticket="${esc(t.ticket_id)}"><div class="r1"><b>${esc(t.reason)}</b><span class="tkt-status ${esc(t.status)}">${esc(t.status)}</span></div><div class="r2">${esc(t.ticket_id)} · ${esc(t.user_id)} · 触发 ${esc(t.trigger)} · ${nowStr(t.created_at)}</div></div>`).join('');
+    tktBody.querySelectorAll('.tkt-item').forEach(el=>el.onclick=()=>openTicket(el.dataset.ticket));
+  }catch(e){ tktBody.innerHTML='<div style="color:var(--rose);font-size:12px">加载失败</div>'; }
+}
+async function openTicket(id){
+  try{
+    const r=await fetch(API+'/tickets/'+encodeURIComponent(id)); const t=await r.json();
+    const rows=[['工单号',t.ticket_id],['状态',t.status],['用户',t.user_id],['触发',t.trigger],['优先级',t.priority],['原因',t.reason],['创建时间',nowStr(t.created_at)]];
+    const preview=(t.preview||[]).map(x=>`<div class="row" style="font-size:11px"><span>${x.slice(0,6)==='user: '?'用户':'客服'}</span><div style="flex:1">${esc(x.slice(6))}</div></div>`).join('');
+    tktBody.innerHTML=`<div class="tkt-detail">${rows.map(([k,v])=>`<div class="row"><span>${k}</span><div>${esc(v)}</div></div>`).join('')}<div class="tkt-acts">${t.status==='queued'?`<button class="btn btn-ok" data-act="claimed">接单</button>`:''}${t.status!=='closed'?`<button class="btn btn-no" data-act="closed">关闭工单</button>`:''}</div></div><div style="font-size:11px;color:var(--muted);margin-bottom:8px">会话交接摘要</div><div class="tkt-detail">${preview||'<span style="color:var(--dim)">无会话记录</span>'}</div><button class="btn btn-no" id="tktBack">返回列表</button>`;
+    tktBody.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=async()=>{
+      await fetch(API+'/tickets/'+encodeURIComponent(id),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({status:btn.dataset.act})});
+      openTicket(id); loadTickets();
+    });
+    $('#tktBack').onclick=loadTickets;
+  }catch(e){ tktBody.innerHTML='<div style="color:var(--rose);font-size:12px">加载失败</div>'; }
+}
+$('#tktToggle').onclick=()=>{ tktMask.classList.toggle('open'); loadTickets(); };
+$('#tktClose').onclick=()=>tktMask.classList.remove('open');
+tktMask.onclick=e=>{ if(e.target===tktMask) tktMask.classList.remove('open'); };
+loadTickets();
 
 // Draggable column widths (persisted in localStorage).
 const COLS=$('#cols');

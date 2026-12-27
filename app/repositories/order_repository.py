@@ -9,6 +9,7 @@ from app.core.exceptions import DatabaseError, InvalidRequestError
 from app.core.ids import new_id
 from app.repositories.models import AuditLogRow, OrderRow, ProductRow, RefundRow, ReturnRow
 from app.schemas.order import Order, OrderItem, Product
+from app.services.catalog import product_display
 
 
 def escape_like(term: str) -> str:
@@ -39,7 +40,7 @@ class OrderRepository:
         order = await self.get_order(order_id)
         if order is None:
             raise InvalidRequestError(f"order not found: {order_id}")
-        if user_id in {"anonymous", "u_demo"}:
+        if order.user_id in {"anonymous", "u_demo"} and user_id in {"anonymous", "u_demo"}:
             return order
         if order.user_id != user_id:
             raise InvalidRequestError(f"order not found: {order_id}")
@@ -153,6 +154,7 @@ class OrderRepository:
             inventory=row.inventory,
             tags=[tag for tag in row.tags.split(",") if tag],
             description=row.description,
+            **product_display(row.sku),
         )
 
     async def search_products(self, query: str, *, limit: int = 5) -> list[Product]:
@@ -168,24 +170,26 @@ class OrderRepository:
             )
             .limit(limit)
         )
-        return [
-            Product(
-                sku=row.sku,
-                name=row.name,
-                category=row.category,
-                price_cents=row.price_cents,
-                inventory=row.inventory,
-                tags=[tag for tag in row.tags.split(",") if tag],
-                description=row.description,
-            )
-            for row in result.scalars().all()
-        ]
+        return [_to_product(row) for row in result.scalars().all()]
 
     async def get_refunds(self, order_id: str) -> list[RefundRow]:
         result = await self._session.execute(
             select(RefundRow).where(RefundRow.order_id == order_id)
         )
         return list(result.scalars().all())
+
+
+def _to_product(row: ProductRow) -> Product:
+    return Product(
+        sku=row.sku,
+        name=row.name,
+        category=row.category,
+        price_cents=row.price_cents,
+        inventory=row.inventory,
+        tags=[tag for tag in row.tags.split(",") if tag],
+        description=row.description,
+        **product_display(row.sku),
+    )
 
 
 def _to_order(row: OrderRow) -> Order:

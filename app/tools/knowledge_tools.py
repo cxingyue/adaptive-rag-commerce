@@ -3,6 +3,8 @@
 from pydantic import BaseModel, Field
 
 from app.core.enums import ToolRisk
+from app.core.request_scope import get_db_session
+from app.repositories.handoff_repository import HandoffTicketRepository
 from app.retrieval.hybrid import HybridRetriever
 from app.schemas.agent import ToolResult
 from app.tools.base import Tool, ToolContext
@@ -119,6 +121,12 @@ class EscalateInput(BaseModel):
         max_length=200,
         description="转人工原因摘要，如「用户要求值班经理介入」；不要填 order_id 代替原因",
     )
+    trigger: str = Field(
+        default="user_request",
+        max_length=64,
+        description="触发来源，如 user_request / no_evidence / high_risk",
+    )
+    priority: str = Field(default="normal", max_length=16, description="normal 或 high")
 
 
 class EscalateToHumanTool(Tool):
@@ -129,18 +137,30 @@ class EscalateToHumanTool(Tool):
         "何时不用：先能用 get_order、search_knowledge 等解决时不要转；不要用它查订单、物流或政策。"
         "优先：业务可工具化 → 先调对应读工具；明确要人工或工具穷尽 → 本工具。"
         "参数 reason：1–200 字概括为何转人工，如「用户要求值班经理审核退款」。"
-        "返回 {ticket_id, queue:human, reason} 表示已排队，不是已经接通人工。"
+        "返回 {ticket_id, queue:human, status:queued, reason, trigger, priority} 表示已排队，不是已经接通人工。"
     )
     risk = ToolRisk.EXTERNAL
     input_model = EscalateInput
 
     async def execute(self, parsed: EscalateInput, context: ToolContext) -> ToolResult:
+        repo = HandoffTicketRepository(get_db_session())
+        ticket = await repo.create(
+            user_id=context.user_id,
+            session_id=context.session_id,
+            trace_id=context.trace_id,
+            reason=parsed.reason,
+            trigger=parsed.trigger,
+            priority=parsed.priority if parsed.priority in {"normal", "high"} else "normal",
+        )
         return ToolResult(
             name=self.name,
             success=True,
             output={
-                "ticket_id": f"t_{context.session_id[:10]}",
+                "ticket_id": ticket.ticket_id,
                 "queue": "human",
-                "reason": parsed.reason,
+                "status": ticket.status,
+                "reason": ticket.reason,
+                "trigger": ticket.trigger,
+                "priority": ticket.priority,
             },
         )

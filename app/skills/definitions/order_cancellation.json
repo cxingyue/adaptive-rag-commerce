@@ -1,0 +1,11 @@
+{
+  "name": "order_cancellation",
+  "description": "未发货订单取消与写操作确认",
+  "triggers": ["取消订单", "取消未发货", "不想要了"],
+  "steps": [
+    "按订单号查询订单归属与状态",
+    "核对是否处于 created / paid 未发货状态",
+    "生成待确认的取消动作，用户确认后再执行"
+  ],
+  "tools": ["get_order", "get_order_items", "cancel_order", "search_knowledge"]
+}

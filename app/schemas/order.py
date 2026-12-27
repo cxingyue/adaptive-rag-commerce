@@ -37,3 +37,7 @@ class Product(BaseModel):
     inventory: int
     tags: list[str] = Field(default_factory=list)
     description: str = ""
+    image_url: str | None = None
+    product_url: str | None = None
+    specs: dict[str, str] = Field(default_factory=dict)
+    badge: str = ""

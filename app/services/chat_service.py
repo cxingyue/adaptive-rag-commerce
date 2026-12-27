@@ -24,12 +24,33 @@ from app.providers.base import LLMProvider
 from app.repositories.session_repository import SessionRepository
 from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.reranker import DocumentReranker
-from app.schemas.chat import ChatRequest, ChatResponse
+from app.schemas.chat import ChatRequest, ChatResponse, ProductCard
 from app.schemas.common import LatencyBreakdown, TokenUsage
 from app.tools.factory import build_tool_registry
 from app.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
+
+_PRODUCT_TOOLS = {"search_products", "get_product_detail", "recommend_products"}
+
+
+def _extract_product_cards(tool_results: list) -> list[ProductCard]:
+    """Collect structured product cards from product-tool outputs, deduplicated by SKU."""
+    cards: dict[str, ProductCard] = {}
+    for result in tool_results:
+        if result.name not in _PRODUCT_TOOLS or not result.success:
+            continue
+        output = result.output or {}
+        candidates = output.get("products") if "products" in output else [output]
+        for item in candidates or []:
+            if not isinstance(item, dict) or not item.get("sku"):
+                continue
+            try:
+                card = ProductCard.model_validate(item)
+            except Exception:
+                continue
+            cards.setdefault(card.sku, card)
+    return list(cards.values())[:5]
 
 
 def _node_detail(node: str, state: dict, settings: Settings | None = None) -> dict:
@@ -127,6 +148,13 @@ def _node_detail(node: str, state: dict, settings: Settings | None = None) -> di
                 "truncated": bool(r.truncated),
                 "fallback_from": (r.output or {}).get("fallback_from"),
                 "fallback_error": (r.output or {}).get("fallback_error"),
+                "ticket_id": (r.output or {}).get("ticket_id"),
+                "trigger": (r.output or {}).get("trigger"),
+                "skus": [
+                    p.get("sku")
+                    for p in ((r.output or {}).get("products") or [])
+                    if isinstance(p, dict) and p.get("sku")
+                ],
             }
             for r in results
         ]
@@ -343,6 +371,7 @@ class ChatService:
                 if response.pending_action is not None
                 else None
             ),
+            "product_cards": [c.model_dump(mode="json") for c in response.product_cards],
         }
         await sessions.append_message(
             response.session_id,
@@ -373,6 +402,7 @@ class ChatService:
             complexity=result.get("query_complexity"),
             strategy=strategy,
             citations=result.get("citations") or [],
+            product_cards=_extract_product_cards(result.get("tool_results") or []),
             pending_action=result.get("pending_action"),
             refused=bool(result.get("refused")),
             error_code=result.get("error"),

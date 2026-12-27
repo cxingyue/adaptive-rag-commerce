@@ -12,7 +12,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
-from app.api.routes import admin, chat, documents, health, sessions
+from app.api.routes import admin, chat, documents, health, products, sessions, tickets
 from app.config.settings import Settings, get_settings
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError
@@ -63,11 +63,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     prefix = resolved.api_v1_prefix
+
+    @app.get("/products/{sku}.svg", include_in_schema=False)
+    async def product_image(sku: str) -> FileResponse:
+        """Local vector illustration for a catalog SKU."""
+        image = Path(__file__).parent / "web" / "products" / f"{sku}.svg"
+        if not image.is_file():
+            raise StarletteHTTPException(status_code=404, detail="product image not found")
+        return FileResponse(image, media_type="image/svg+xml")
+
     app.include_router(health.router, prefix=prefix)
     app.include_router(chat.router, prefix=prefix)
     app.include_router(sessions.router, prefix=prefix)
     app.include_router(documents.router, prefix=prefix)
     app.include_router(admin.router, prefix=prefix)
+    app.include_router(products.router, prefix=prefix)
+    app.include_router(products.page_router)
+    app.include_router(tickets.router, prefix=prefix)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -136,6 +148,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def favicon() -> FileResponse:
         """App icon used by the browser tab and the desktop app window."""
         icon = Path(__file__).parent / "web" / "favicon.png"
-        return FileResponse(icon, media_type="image/png")
+        return FileResponse(
+            icon, media_type="image/png", headers={"Cache-Control": "no-store, max-age=0"}
+        )
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon_ico() -> FileResponse:
+        """Windows / browser tab icon."""
+        icon = Path(__file__).parent / "web" / "favicon.ico"
+        return FileResponse(
+            icon, media_type="image/x-icon", headers={"Cache-Control": "no-store, max-age=0"}
+        )
 
     return app

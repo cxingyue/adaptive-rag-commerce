@@ -16,6 +16,7 @@ from app.core.exceptions import (
 )
 from app.core.request_scope import get_db_session
 from app.observability.metrics import TOOL_CALLS
+from app.repositories.handoff_repository import ActionProposalRepository
 from app.repositories.idempotency import IdempotencyRepository
 from app.schemas.agent import PlanStep, ToolResult
 from app.schemas.common import LatencyBreakdown
@@ -113,7 +114,9 @@ async def executor_node(
         confirmed_action_id=state.get("confirm_action_id"),
         idempotency_key=state.get("idempotency_key"),
     )
-    idempotency = IdempotencyRepository(get_db_session())
+    db_session = get_db_session()
+    idempotency = IdempotencyRepository(db_session)
+    proposals = ActionProposalRepository(db_session)
     calls = 0
     query = state["user_query"]
     for step in plan.steps:
@@ -129,6 +132,23 @@ async def executor_node(
         try:
             if tool.risk in WRITE_RISKS:
                 assert_permitted(tool, confirmed=confirmed)
+                proposal = state.get("pending_action")
+                if (
+                    proposal is None
+                    or proposal.action_id != state.get("confirm_action_id")
+                    or proposal.user_id != state["user_id"]
+                    or proposal.session_id != state["session_id"]
+                    or proposal.tool_name != tool.name
+                    or proposal.arguments != step.arguments
+                ):
+                    raise ToolPermissionError("确认动作与当前用户/会话/参数不匹配，已拒绝执行")
+                await proposals.verify(
+                    proposal.action_id,
+                    user_id=state["user_id"],
+                    session_id=state["session_id"],
+                    tool_name=tool.name,
+                    arguments=step.arguments,
+                )
                 idem_key = context.confirmed_action_id or context.idempotency_key
                 if idem_key:
                     fp = _fingerprint(tool.name, step.arguments)
@@ -144,6 +164,15 @@ async def executor_node(
                         continue
                     result = await tool.run(step.arguments, context)
                     await idempotency.put(idem_key, fp, result.output)
+                    await proposals.mark_used(
+                        await proposals.verify(
+                            proposal.action_id,
+                            user_id=state["user_id"],
+                            session_id=state["session_id"],
+                            tool_name=tool.name,
+                            arguments=step.arguments,
+                        )
+                    )
                     TOOL_CALLS.labels(tool=tool.name, status="ok").inc()
                     results.append(result)
                     calls += 1

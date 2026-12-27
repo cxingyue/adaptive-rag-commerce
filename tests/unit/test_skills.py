@@ -14,5 +14,12 @@ def test_match_skill_by_intent_when_no_trigger() -> None:
     assert skill["name"] == "order_tracking"
 
 
+def test_cancel_order_skill_exposes_write_tool() -> None:
+    skill = match_skill("取消订单ORD10003", "cancel_order")
+    assert skill is not None
+    assert skill["name"] == "order_cancellation"
+    assert "cancel_order" in skill["tools"]
+
+
 def test_no_skill_for_chitchat() -> None:
     assert match_skill("今天天气真好", "chitchat") is None
