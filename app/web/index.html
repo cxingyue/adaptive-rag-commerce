@@ -79,14 +79,17 @@
   .session-list{flex:1;overflow-y:auto;padding:0 9px 14px}
   .session-list::-webkit-scrollbar,.chat::-webkit-scrollbar,.trace::-webkit-scrollbar{width:7px}
   .session-list::-webkit-scrollbar-thumb,.chat::-webkit-scrollbar-thumb,.trace::-webkit-scrollbar-thumb{background:#d9ddd8;border-radius:7px}
-  .session{padding:11px 12px;border-radius:10px;cursor:pointer;margin-bottom:5px;border:1px solid transparent;transition:.15s;display:flex;gap:9px;align-items:flex-start}
+  .session{position:relative;padding:11px 34px 11px 12px;border-radius:10px;cursor:pointer;margin-bottom:5px;border:1px solid transparent;transition:.15s;display:flex;gap:9px;align-items:flex-start}
   .session:hover{background:var(--soft)}
   .session.active{background:var(--green-soft);border-color:var(--green-line)}
-  .session .sicon{width:26px;height:26px;border-radius:7px;flex:none;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--sage)}
+  .session .sicon{width:26px;height:26px;border-radius:7px;flex:none;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--sage)}
   .session.active .sicon{background:var(--green);border-color:var(--green);color:#fff}
   .session .sbody{min-width:0;flex:1}
   .session .st{font-size:12px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .session .sm{font-size:10px;color:var(--dim);margin-top:4px}
+  .session .sdel{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:24px;height:24px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--dim);display:none;place-items:center;cursor:pointer;font-size:15px;line-height:1;font-family:inherit}
+  .session:hover .sdel{display:grid}
+  .session .sdel:hover{background:#f8ecec;border-color:#f1d3d3;color:var(--rose)}
 
   .middle{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
   .chat{flex:1;overflow-y:auto;padding:30px 28px 12px;scroll-behavior:smooth;min-height:0}
@@ -108,7 +111,7 @@
   .chip.strategy.refuse{background:#f8eeee;color:var(--rose)}
   .chip.strategy.direct{background:#eef4f0;color:#3c7a5e}
   .trace-link{margin-top:9px;border:1px solid var(--line);background:var(--soft);color:var(--muted);padding:4px 10px;border-radius:7px;cursor:pointer;font-size:10.5px;font-family:inherit;transition:.12s}
-  .trace-link:hover{border-color:var(--green-line);color:var(--green);background:var(--green-soft)}
+  .trace-link:hover,.trace-link.on{border-color:var(--green-line);color:var(--green);background:var(--green-soft)}
   details.cites{margin-top:12px}
   details.cites summary{cursor:pointer;font-size:11px;color:var(--green);list-style:none;font-weight:600}
   details.cites summary::-webkit-details-marker{display:none}
@@ -288,7 +291,8 @@ let busy = false;
 const NODE_LABELS = {
   apply_guardrail:'安全护栏', classify_intent:'意图识别', route_complexity:'复杂度路由',
   retrieve_docs:'混合检索', plan_tasks:'任务规划', execute_tools:'工具执行',
-  generate_answer:'生成回答', refuse_answer:'拒答', check_faithfulness:'忠实度校验', compact_memory:'记忆压缩'
+  generate_answer:'生成回答', refuse_answer:'拒答', check_faithfulness:'忠实度校验', compact_memory:'记忆压缩',
+  trace_summary:'该轮决策摘要'
 };
 const STRAT = {direct:'直接回答',single:'单跳检索',multi:'多跳检索',agent:'工具调用',refuse:'拒答'};
 
@@ -348,6 +352,9 @@ async function openDoc(chunkId){
 }
 $('#docClose').onclick=()=>{ $('#docPanel').classList.remove('open'); $('#cols').classList.remove('doc-open'); };
 
+const CHAT_ICON='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+const TRASH_ICON='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+
 async function loadSessions(){
   try{
     const r=await fetch(`${API}/sessions?user_id=${USER}`); const list=await r.json();
@@ -356,8 +363,18 @@ async function loadSessions(){
     list.forEach(s=>{
       const el=document.createElement('div');
       el.className='session'+(s.session_id===sessionId?' active':'');
-      el.innerHTML=`<div class="sicon">◌</div><div class="sbody"><div class="st">${esc(s.first_message||s.summary||'新会话')}</div><div class="sm">${nowStr(s.updated_at)}</div></div>`;
+      el.innerHTML=`<div class="sicon">${CHAT_ICON}</div><div class="sbody"><div class="st">${esc(s.first_message||s.summary||'新会话')}</div><div class="sm">${nowStr(s.updated_at)}</div></div><button class="sdel" title="删除该对话" aria-label="删除该对话">${TRASH_ICON}</button>`;
       el.onclick=()=>openSession(s.session_id);
+      el.querySelector('.sdel').onclick=async e=>{
+        e.stopPropagation();
+        if(!confirm('确定删除该对话？本地对话记录会一并删除。')) return;
+        try{
+          const r=await fetch(`${API}/sessions/${encodeURIComponent(s.session_id)}?user_id=${encodeURIComponent(USER)}`,{method:'DELETE'});
+          if(!r.ok) throw new Error('HTTP '+r.status);
+          if(s.session_id===sessionId){ $('#newBtn').click(); }
+          else await loadSessions();
+        }catch(err){ alert('删除失败：'+err.message); }
+      };
       sessionList.appendChild(el);
     });
   }catch(e){ sessionList.innerHTML='<div style="padding:16px;color:var(--danger);font-size:11px">加载失败</div>'; }
@@ -367,13 +384,35 @@ async function openSession(id){
   sessionId=id; localStorage.setItem(STORE_KEY,id);
   const r=await fetch(`${API}/sessions/${encodeURIComponent(id)}`); const data=await r.json();
   wrap.innerHTML='';
-  let lastTrace=null;
+  let lastBtn=null;
   (data.messages||[]).forEach(m=>{
-    addMsgStatic(m.role==='user'?'user':'assistant',m.content,m);
-    if(m.role==='assistant' && (m.trace||[]).length) lastTrace=m.trace;
+    const el=addMsgStatic(m.role==='user'?'user':'assistant',m.content,m);
+    if(el && m.role==='assistant') lastBtn=el.querySelector('[data-trace]');
   });
-  if(lastTrace) renderTrace(lastTrace); else resetTrace();
+  if(lastBtn) selectTraceButton(lastBtn,lastBtn._traceEvents);
+  else resetTrace();
   loadSessions();
+}
+function synthTrace(msg){
+  const m=(msg&&msg.meta)||{}, lat=m.latency||{};
+  const note=`该轮未保存逐节点轨迹 · 意图 ${m.intent||'-'} · 策略 ${STRAT[m.strategy]||m.strategy||'-'} · 复杂度 ${m.complexity||'-'} · 总耗时 ${((lat.total_ms||0)/1000).toFixed(1)}s · trace_id ${m.trace_id||'-'}`;
+  return [{node:'trace_summary',detail:{note}}];
+}
+function attachTraceButton(bubble,events){
+  const btn=document.createElement('button');
+  btn.className='trace-link'; btn.dataset.trace='1';
+  btn.textContent='查看该轮执行轨迹';
+  btn._traceEvents=events||[];
+  btn.onclick=()=>selectTraceButton(btn,btn._traceEvents);
+  bubble.appendChild(btn);
+  return btn;
+}
+function selectTraceButton(btn,events){
+  document.querySelectorAll('.trace-link.on').forEach(b=>{ if(b!==btn) b.classList.remove('on'); });
+  if(btn.classList.contains('on')){ btn.classList.remove('on'); resetTrace(); return; }
+  btn.classList.add('on');
+  if($('#tracePanel').classList.contains('hidden')) $('#traceToggle').click();
+  renderTrace(events);
 }
 function addMsgStatic(role,content,msg){
   const empty=$('#empty'); if(empty) empty.remove();
@@ -386,14 +425,13 @@ function addMsgStatic(role,content,msg){
     const citations=(msg&&msg.citations)||[];
     inner=renderMd(content);
     if(citations.length||meta.strategy||meta.intent) inner+=metaHtml(Object.assign({},meta,{citations}));
-    if(msg&&msg.trace&&msg.trace.length) inner+='<button class="trace-link" data-trace>查看该轮执行轨迹</button>';
   }
   el.innerHTML=`<div class="avatar">${av}</div><div class="bubble">${inner}</div>`;
   wrap.appendChild(el);
   if(role!=='user'){
     bindCites(el);
-    const tl=el.querySelector('[data-trace]');
-    if(tl) tl.onclick=()=>renderTrace((msg&&msg.trace)||[]);
+    const events=(msg&&msg.trace&&msg.trace.length)?msg.trace:synthTrace(msg);
+    attachTraceButton(el.querySelector('.bubble'),events);
     el.querySelectorAll('[data-confirm]').forEach(btn=>btn.onclick=()=>{
       const yes=btn.dataset.confirm==='yes';
       if(yes) ask('确认',btn.dataset.actionId||null);
@@ -401,6 +439,7 @@ function addMsgStatic(role,content,msg){
     });
   }
   scroll();
+  return el;
 }
 function renderTrace(events){
   resetTrace();
@@ -471,6 +510,9 @@ function fillStep(node,detail){
     html=`<span class="kv">${detail.summary?'摘要：'+esc(detail.summary):'无需压缩'}</span>`;
     if(detail.messages!==undefined) html+=`<span class="kv"><span class="k">历史条数：</span>${detail.messages}</span>`;
   }
+  else if(node==='trace_summary'){
+    html=`<span class="kv">${esc(detail.note||'')}</span>`;
+  }
   d.innerHTML=html;
 }
 function addMsg(role,htmltext){
@@ -501,8 +543,9 @@ async function ask(message,confirmId){
   busy=true; sendBtn.disabled=true;
   addMsg('user',esc(message));
   const bubble=addMsg('assistant',`<div class="typing"><i></i><i></i><i></i></div>`);
+  document.querySelectorAll('.trace-link.on').forEach(b=>b.classList.remove('on'));
   resetTrace();
-  let answerText='';
+  let answerText='', turnTrace=[];
   try{
     const body={message,user_id:USER,stream:true};
     if(sessionId) body.session_id=sessionId;
@@ -518,7 +561,7 @@ async function ask(message,confirmId){
         if(!line.startsWith('data:')) continue;
         const payload=line.slice(5).trim(); if(!payload||payload==='[DONE]') continue;
         let ev; try{ ev=JSON.parse(payload); }catch(e){ continue; }
-        if(ev.event==='node') addStep(ev.node,ev.detail);
+        if(ev.event==='node'){ turnTrace.push({node:ev.node,detail:ev.detail||{}}); addStep(ev.node,ev.detail); }
         else if(ev.event==='token'){ answerText+=ev.text||''; if(answerText) bubble.innerHTML=esc(answerText); }
         else if(ev.event==='answer'){
           const data=ev.data; sessionId=data.session_id||sessionId;
@@ -526,6 +569,7 @@ async function ask(message,confirmId){
           answerText=data.answer||answerText;
           bubble.innerHTML=renderMd(answerText)+metaHtml(data);
           bindCites(bubble);
+          attachTraceButton(bubble,turnTrace);
           bubble.querySelectorAll('[data-confirm]').forEach(btn=>btn.onclick=()=>{
             const yes=btn.dataset.confirm==='yes';
             if(yes) ask('确认',btn.dataset.actionId||null);
@@ -554,7 +598,7 @@ $('#traceToggle').onclick=()=>{
   $('#cols').classList.toggle('trace-hidden', p.classList.contains('hidden'));
   $('#traceToggle').classList.toggle('on',!p.classList.contains('hidden'));
 };
-$('#clearTrace').onclick=resetTrace;
+$('#clearTrace').onclick=()=>{ document.querySelectorAll('.trace-link.on').forEach(b=>b.classList.remove('on')); resetTrace(); };
 
 // Human handoff ticket queue
 const tktMask=$('#tktMask'), tktBody=$('#tktBody');

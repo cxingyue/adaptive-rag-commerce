@@ -14,7 +14,7 @@ from app.agents.graph import build_graph
 from app.agents.state import AgentState
 from app.config.settings import Settings
 from app.core.enums import RetrievalStrategy
-from app.core.exceptions import AppError, GuardrailError, RateLimitError
+from app.core.exceptions import GuardrailError, RateLimitError
 from app.core.ids import new_id
 from app.core.request_scope import request_session
 from app.core.streaming import reset_token_sink, set_token_sink
@@ -211,10 +211,16 @@ class ChatService:
         session_id = request.session_id or new_id("sess_")
         async with request_session(self._session_factory) as db:
             state = await self._initial_state(db, request, session_id, trace_id)
-            result = await self._invoke(state)
+            result, trace_events = await self._collect_trace(state)
             response = self._to_response(result, session_id=session_id, trace_id=trace_id)
             self._observe(response, started)
-            await self._persist(db, request, response, summary=result.get("summary") or "")
+            await self._persist(
+                db,
+                request,
+                response,
+                summary=result.get("summary") or "",
+                trace=trace_events,
+            )
             await db.commit()
         return response
 
@@ -333,19 +339,30 @@ class ChatService:
             "idempotency_key": request.idempotency_key,
         }
 
-    async def _invoke(self, state: AgentState) -> AgentState:
+    async def _collect_trace(self, state: AgentState) -> tuple[AgentState, list[dict]]:
+        """Run the graph and capture per-node decision details for persistence.
+
+        LangGraph widens the state to dict[str, Any]; the graph contract is AgentState.
+        Both the SSE and non-stream paths use this so every answer has a trace.
+        """
+        merged: dict = dict(state)
+        trace_events: list[dict] = []
         try:
-            # LangGraph widens the state to dict[str, Any]; the graph contract is AgentState.
-            return cast(AgentState, await self._graph.ainvoke(state))
+            async for update in self._graph.astream(state, stream_mode="updates"):
+                for node, payload in update.items():
+                    if isinstance(payload, dict):
+                        merged.update(payload)
+                    trace_events.append(
+                        {"node": node, "detail": _node_detail(node, merged, self._settings)}
+                    )
         except GuardrailError as exc:
             return {
                 **state,
                 "final_answer": exc.message,
                 "refused": True,
                 "error": exc.error_code.value,
-            }
-        except AppError:
-            raise
+            }, trace_events
+        return cast(AgentState, merged), trace_events
 
     async def _persist(
         self,

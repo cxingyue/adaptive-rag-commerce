@@ -2,12 +2,12 @@
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.api.dependencies import get_container
-from app.repositories.models import MessageRow, SessionRow
+from app.repositories.models import ActionProposalRow, MessageRow, SessionRow
 from app.repositories.session_repository import SessionRepository
 from app.schemas.chat import ChatMessage
 from app.services.container import AppContainer
@@ -83,8 +83,6 @@ async def get_session(
     async with container.session_factory() as db:
         row = await db.get(SessionRow, session_id)
         if row is None:
-            from fastapi import HTTPException
-
             raise HTTPException(status_code=404, detail="session not found")
         messages = await SessionRepository(db).recent_messages(session_id, limit=200)
         return SessionDetail(
@@ -92,3 +90,23 @@ async def get_session(
             summary=row.summary or "",
             messages=messages,
         )
+
+
+@router.delete("/{session_id}")
+async def delete_session(
+    session_id: str,
+    user_id: str = "u_demo",
+    container: AppContainer = Depends(get_container),
+) -> dict[str, str]:
+    """Delete one local session together with its messages and pending actions."""
+    async with container.session_factory() as db:
+        row = await db.get(SessionRow, session_id)
+        if row is None or row.user_id != user_id:
+            raise HTTPException(status_code=404, detail="session not found")
+        await db.execute(delete(MessageRow).where(MessageRow.session_id == session_id))
+        await db.execute(
+            delete(ActionProposalRow).where(ActionProposalRow.session_id == session_id)
+        )
+        await db.delete(row)
+        await db.commit()
+    return {"deleted": session_id}
