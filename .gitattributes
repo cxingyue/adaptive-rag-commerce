@@ -21,6 +21,7 @@
 *.yaml text eol=lf
 *.txt text eol=lf
 *.ini text eol=lf
+*.bat text eol=crlf
 *.cfg text eol=lf
 *.mako text eol=lf
 *.html text eol=lf
