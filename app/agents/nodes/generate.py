@@ -202,10 +202,59 @@ async def _generate_or_stream(llm: LLMProvider, messages: list[dict[str, str]]):
     return LLMResponse(content="".join(pieces), usage=TokenUsage(), model="")
 
 
+def _tool_fact_summary(tool_text: str) -> str:
+    """Render compact facts from tool JSON without inventing any fields."""
+    try:
+        rows = json.loads(tool_text)
+    except (ValueError, TypeError):
+        return ""
+    if not isinstance(rows, list):
+        return ""
+    scalar_keys = (
+        "order_id",
+        "status",
+        "total_cents",
+        "tracking_no",
+        "sku",
+        "name",
+        "price_cents",
+        "stock",
+        "customized",
+        "ticket_id",
+        "refund_id",
+        "return_id",
+        "reason",
+        "error",
+    )
+    facts: list[str] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        output = row.get("output")
+        if not isinstance(output, dict):
+            continue
+        for key in scalar_keys:
+            if key in output and output[key] is not None:
+                facts.append(f"{key}={output[key]}")
+        items = output.get("items") or output.get("orders") or output.get("products")
+        if isinstance(items, list):
+            for item in items[:3]:
+                if isinstance(item, dict):
+                    piece = "、".join(
+                        f"{k}={v}" for k, v in item.items() if k in scalar_keys and v is not None
+                    )
+                    if piece:
+                        facts.append(piece)
+    return "；".join(facts[:18])
+
+
 def _extractive_fallback(query: str, evidence: str, tool_text: str) -> str:
     if evidence and evidence != "(无检索结果)":
         snippet = evidence.split("\n", 2)[-1][:240]
         return f"根据资料：{snippet}\n如需更精确答复，请补充订单号。"
     if tool_text and tool_text != "(无)":
-        return "已查询到相关系统数据，但生成模型暂时不可用。请稍后重试或转人工。"
+        summary = _tool_fact_summary(tool_text)
+        if summary:
+            return f"系统返回数据：{summary}。" "以上为原始查询结果，如需解释或进一步处理请转人工。"
+        return "已查询到系统数据，但目前无法生成文字说明，请稍后重试或转人工。"
     return "暂时无法基于现有信息给出可靠答复，请补充订单号或转人工。"

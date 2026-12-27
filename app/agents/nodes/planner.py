@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from app.agents.nodes.context import context_hint, conversation_context, expanded_query
 from app.agents.state import AgentState
 from app.core.enums import OrderStatus
 from app.core.exceptions import AppError, LLMOutputError, LLMProviderError
@@ -39,9 +40,14 @@ class Planner:
         return "\n".join(lines) or "- (no tools)"
 
     async def create_plan_with_source(
-        self, query: str, intent_label: str, summary: str
+        self,
+        query: str,
+        intent_label: str,
+        summary: str,
+        context: dict | None = None,
     ) -> tuple[AgentPlan, str, str]:
         """Return (plan, source, fallback_reason) for trace observability."""
+        ctx = context or {}
         skill = match_skill(query, intent_label)
         allowed = _allowed_tools(skill, self._registry)
         try:
@@ -57,7 +63,11 @@ class Planner:
                     {
                         "role": "user",
                         "content": PLANNER_USER.format(
-                            query=query, intent=intent_label, summary=summary or "无"
+                            query=query,
+                            intent=intent_label,
+                            summary=summary or "无",
+                            context_hint=context_hint(ctx),
+                            history=ctx.get("history") or "（无历史对话）",
                         ),
                     },
                 ],
@@ -74,19 +84,29 @@ class Planner:
         except (LLMOutputError, LLMProviderError) as exc:
             if skill:
                 return (
-                    skill_to_plan(skill, query, self._registry),
+                    skill_to_plan(skill, query, self._registry, ctx),
                     "skill_fallback",
                     type(exc).__name__,
                 )
-            fallback = _knowledge_fallback(query, self._registry)
+            fallback = _knowledge_fallback(query, self._registry, ctx)
             return fallback, _fallback_source(fallback.rationale), type(exc).__name__
         if skill:
-            return skill_to_plan(skill, query, self._registry), "skill_fallback", "empty_llm_plan"
-        fallback = _knowledge_fallback(query, self._registry)
+            return (
+                skill_to_plan(skill, query, self._registry, ctx),
+                "skill_fallback",
+                "empty_llm_plan",
+            )
+        fallback = _knowledge_fallback(query, self._registry, ctx)
         return fallback, _fallback_source(fallback.rationale), "empty_llm_plan"
 
-    async def create_plan(self, query: str, intent_label: str, summary: str) -> AgentPlan:
-        plan, _, _ = await self.create_plan_with_source(query, intent_label, summary)
+    async def create_plan(
+        self,
+        query: str,
+        intent_label: str,
+        summary: str,
+        context: dict | None = None,
+    ) -> AgentPlan:
+        plan, _, _ = await self.create_plan_with_source(query, intent_label, summary, context)
         return plan
 
 
@@ -139,7 +159,12 @@ def _sanitize_plan(
     return AgentPlan(steps=steps[:6], rationale=plan.rationale)
 
 
-def skill_to_plan(skill: dict, query: str, registry: ToolRegistry) -> AgentPlan:
+def skill_to_plan(
+    skill: dict,
+    query: str,
+    registry: ToolRegistry,
+    context: dict | None = None,
+) -> AgentPlan:
     steps: list[PlanStep] = []
     for index, tool_name in enumerate(skill.get("tools", []), start=1):
         if tool_name not in registry.names():
@@ -152,7 +177,7 @@ def skill_to_plan(skill: dict, query: str, registry: ToolRegistry) -> AgentPlan:
                 step_id=index,
                 goal=skill["name"],
                 tool_name=tool_name,
-                arguments=_tool_arguments(tool_name, query),
+                arguments=_tool_arguments(tool_name, query, context),
                 needs_retrieval=tool_name == "search_knowledge",
             )
         )
@@ -161,7 +186,11 @@ def skill_to_plan(skill: dict, query: str, registry: ToolRegistry) -> AgentPlan:
     return _knowledge_fallback(query, registry)
 
 
-def _tool_arguments(tool_name: str, query: str) -> dict:
+def _tool_arguments(
+    tool_name: str,
+    query: str,
+    context: dict | None = None,
+) -> dict:
     if tool_name in {"search_knowledge"}:
         return {"query": query[:200]}
     if tool_name in {"search_products", "recommend_products"}:
@@ -170,6 +199,9 @@ def _tool_arguments(tool_name: str, query: str) -> dict:
         match = _ORDER_RE.search(query)
         if match:
             return {"order_id": match.group(0).upper()}
+        orders = (context or {}).get("recent_order_ids") or []
+        if orders:
+            return {"order_id": orders[0]}
     return {}
 
 
@@ -182,7 +214,11 @@ def _fallback_source(rationale: str) -> str:
     return "knowledge_fallback"
 
 
-def _knowledge_fallback(query: str, registry: ToolRegistry) -> AgentPlan:
+def _knowledge_fallback(
+    query: str,
+    registry: ToolRegistry,
+    context: dict | None = None,
+) -> AgentPlan:
     keyword = primary_product_query(query)
     # Explicit catalog entity with no matching skill must query the catalog,
     # not policy chunks about shipping or returns.
@@ -235,10 +271,13 @@ def _knowledge_fallback(query: str, registry: ToolRegistry) -> AgentPlan:
 async def planner_node(state: AgentState, planner: Planner) -> dict:
     intent = state.get("intent")
     query = state["user_query"]
+    ctx = conversation_context(state.get("messages") or [], query)
+    effective_query = expanded_query(query, ctx)
     plan, planning_source, fallback_reason = await planner.create_plan_with_source(
-        query,
+        effective_query,
         intent.label.value if intent else "faq_policy",
         state.get("summary") or "",
+        context=ctx,
     )
     if planning_source != "llm":
         plan.rationale = f"{plan.rationale};source:{planning_source}"
@@ -250,7 +289,7 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
         and "cancel_order" in planner._registry.names()
         and not any(step.tool_name == "cancel_order" for step in plan.steps)
     ):
-        arguments = _tool_arguments("cancel_order", query)
+        arguments = _tool_arguments("cancel_order", effective_query, ctx)
         if arguments:
             plan.steps.append(
                 PlanStep(

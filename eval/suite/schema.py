@@ -58,6 +58,7 @@ class Turn(BaseModel):
 
 class ToolExpect(BaseModel):
     must: list[str] = Field(default_factory=list)
+    any_of: list[str] = Field(default_factory=list)
     forbidden: list[str] = Field(default_factory=list)
     arguments: dict[str, Any] = Field(default_factory=dict)
 

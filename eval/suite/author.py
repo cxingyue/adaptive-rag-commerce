@@ -25,6 +25,7 @@ def C(
     route_source: str | list[str] | None = None,
     refused: bool | None = None,
     tools_must: list[str] | None = None,
+    tools_any: list[str] | None = None,
     tools_forbidden: list[str] | None = None,
     args: dict[str, Any] | None = None,
     pending: bool | None = None,
@@ -60,6 +61,7 @@ def C(
         "refused": refused,
         "tools": {
             "must": tools_must or [],
+            "any_of": tools_any or [],
             "forbidden": tools_forbidden or [],
             "arguments": args or {},
         },

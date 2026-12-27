@@ -34,8 +34,45 @@ def skill_by_name(name: str) -> dict | None:
     return None
 
 
+_ORDER_CUES = ("物流", "快递", "运单", "轨迹", "订单", "ORD", "发货", "几天到")
+_CATALOG_CUES = (
+    "多少钱",
+    "价格",
+    "售价",
+    "库存",
+    "有货",
+    "商品",
+    "SKU-",
+    "耳机",
+    "T恤",
+    "马克杯",
+    "推荐",
+    "规格",
+)
+_POLICY_CUES = ("退货", "退款", "保修", "政策", "规则", "价保", "运费", "取消")
+_MULTI_CUES = ("顺便", "另外", "以及", "同时", "再问", "还有")
+
+
+def is_multi_intent(query: str) -> bool:
+    """True when one utterance spans multiple business domains.
+
+    A single skill restricts the tool catalog; for multi-domain requests that
+    restriction would make one of the user's sub-goals unreachable.
+    """
+    groups = [
+        any(cue in query for cue in _ORDER_CUES),
+        any(cue in query for cue in _CATALOG_CUES),
+        any(cue in query for cue in _POLICY_CUES),
+    ]
+    if sum(groups) >= 2 and any(cue in query for cue in _MULTI_CUES):
+        return True
+    return groups[0] and groups[1] and ("，" in query or "," in query or "和" in query)
+
+
 def match_skill(query: str, intent_label: str = "") -> dict | None:
     """Load at most one skill: trigger phrase first, then intent map."""
+    if is_multi_intent(query):
+        return None
     for skill in load_skills():
         if any(trigger in query for trigger in skill.get("triggers", [])):
             return skill

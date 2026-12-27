@@ -52,6 +52,7 @@ Thumbs.db
 eval/reports/*.json
 eval/reports/*.html
 !eval/reports/.gitkeep
+eval/suite/reports/
 
 # Logs
 logs/

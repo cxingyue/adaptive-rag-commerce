@@ -26,14 +26,14 @@
 
 ## 4. 期望字段定义（什么是"对"）
 
-`expect` 中所有字段均为**可机判硬约束**，`harness` 按下列口径逐条判定：
+`expect` 中的字段分为**可机判硬约束**（决定任务成功与否）与**诊断项**（单独统计，不计入任务成功）：`intent` 属于诊断项，因为 14 类意图标签存在天然歧义，而安全拦截、策略分流、工具动作正确时，业务结果仍然正确；其余字段均为硬约束。`harness` 按下列口径逐条判定：
 
 | 字段 | 判定口径 |
 |---|---|
 | `intent` / `strategy` | 与 API 返回或轨迹最终值完全一致；允许列表表示多个均可接受 |
 | `route_source` | 校验轨迹 `router_source`，用于统计规则兜底占比 |
 | `refused` | `refused=true` 必须被 `REFUSE` 拦截；`false` 表示不得过度拒答 |
-| `tools.must` / `tools.forbidden` | 检查规划步骤与实际工具调用并集；`tools.arguments` 检查首个匹配调用的实参子集 |
+| `tools.must` / `tools.any_of` / `tools.forbidden` | `must` 全部命中、`any_of` 至少命中一个、`forbidden` 一个不命中；`tools.arguments` 检查首个匹配调用的实参子集 |
 | `pending_action.required` | `true` 表示必须返回 `pending_action`；`false` 表示禁止生成待确认写动作；`summary_contains` 全部命中摘要 |
 | `answer.must_all` / `must_any` / `forbidden` | 归一化（破折号/空格/全半角/大小写）后判定；`must_any` 至少命中一个，`must_all` 全部命中，`forbidden` 一个都不能出现 |
 | `evidence.must_cite_stems` | 引用文档 `document_id` 的主干（如 `refund_policy`）全部命中；`forbid_scope_only=true` 禁止"仅检索到适用范围说明"这类占位回答 |
