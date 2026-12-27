@@ -191,6 +191,8 @@ python -m app.cli
 
 Windows 下也可以直接双击 `启动可视化界面.bat`：它会自动选择 Python 环境、占用时顺延端口、等待 `/api/v1/health` 就绪后以独立应用窗口打开界面，关窗即停服务。首次使用先执行 `pip install -e ".[dev]"`。
 
+启动核心也支持由外部启动目录复用：`ADAPTIVE_RAG_HOME` 指向本仓、`ADAPTIVE_RAG_PYTHON` 指定解释器、`ADAPTIVE_RAG_MODELS` 指向本地模型权重目录、`ADAPTIVE_RAG_LOCAL_ENV` 提供本地环境变量文件、`ADAPTIVE_RAG_PORT` 指定首选端口、`ADAPTIVE_RAG_LOG` 指定日志路径。这样可以把本机模型与运行配置放在仓外，仓库本身只保留源码与界面。
+
 仓库预置了 10 个 SKU 商品与 5 笔订单用于演示商品卡、归属隔离、工具调用与人工确认流程：
 
 | 订单号 | 归属 | 状态 | 商品 |
