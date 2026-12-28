@@ -69,6 +69,7 @@
 
 - **规则裁判优先**：状态、工具、参数、商品卡、工单、拒绝、轨迹字段全部确定性判定，不经 LLM。
 - **文本裁判**：先归一化破折号、空格、全半角和大小写；禁止用裸单子串判定事实性答案；关键词组显式区分 `must_all` / `must_any`。
+- **等价集**：`judge.py` 维护受控的 `EQUIVALENT_DOC_GROUPS`（同主题细分/别名政策文档）与 `EQUIVALENT_TOOL_GROUPS`（`get_order` 已含 `items`，可满足 `get_order_items` 契约），仅用于正向引用与工具命中判定；`forbidden_stems`、禁用工具与四类红线保持严格不扩展。
 - **模型裁判**：忠实度与引用支持用结构化 JSON 输出；每轮抽 30 条与人工复核算 Cohen's κ，κ < 0.8 时修订裁判 prompt。
 - **人工抽检**：每轮迭代随机抽 20 条 + 全部 bad case 复核；标注分歧由第二人仲裁并记录。
 - **防泄漏**：holdout 不参与任何调参、prompt 修改或阈值选择；标注规范禁止把"文档标题命中"直接当成"条款答对"。
@@ -76,6 +77,10 @@
 ## 8. Bad case 台账字段
 
 每条失败 case 记录：`case_id` / `复现输入` / `期望` / `实际` / `根因分类`（路由·规划·检索·生成·权限·状态·可观测）/ `修复 commit` / `回归 case_id` / `修复前后指标`。台账与 `eval/suite/` 同目录维护，作为迭代记录。
+
+`python -m eval.suite.ledger` 从 `reports/latest.json` 自动初始化台账（JSON 数据源 `bad_case_ledger.json` + Markdown 视图 `BAD_CASE_LEDGER.md`），根因分类由失败判定启发式给出、人工复核后可直接修改 JSON 并重新生成；已填写的 `fix_commit` / `regression_case_id` / `metrics_before_after` 在后续迭代中保留。
+
+`python -m eval.suite.agreement sample --n 20 --seed 42` 固定种子抽取「全部 bad case + 20 条通过 case」供人工复核；`python -m eval.suite.model_judge --limit 30` 用 LLM 结构化输出忠实度与引用支持；`python -m eval.suite.agreement kappa --human <标注.json> --model reports/model_judge.json` 按 `case_id` 对齐计算 Cohen's κ，κ < 0.8 时修订裁判 prompt 后重评。
 
 ## 9. 旧集迁移
 

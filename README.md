@@ -9,7 +9,7 @@
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white">
   <img alt="LangGraph" src="https://img.shields.io/badge/LangGraph-0.2-6E4AFF">
   <img alt="Pydantic" src="https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white">
-  <img alt="pytest" src="https://img.shields.io/badge/pytest-191_passed-0A9EDC?logo=pytest&logoColor=white">
+  <img alt="pytest" src="https://img.shields.io/badge/pytest-199_passed-0A9EDC?logo=pytest&logoColor=white">
   <img alt="coverage" src="https://img.shields.io/badge/coverage-73%25-2EA043">
   <img alt="mypy" src="https://img.shields.io/badge/mypy-clean-2A6DB2">
   <img alt="CI" src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white">
@@ -220,7 +220,9 @@ Windows 下也可以直接双击 `启动可视化界面.bat`：它会自动选�
 
 统一评测集位于 [`eval/suite/`](eval/suite/)：按 [`ANNOTATION_GUIDE.md`](eval/suite/ANNOTATION_GUIDE.md) 的标注规范构建 310 条主集 + 50 条 holdout 盲测集，覆盖边界、政策、商品、订单、写操作与多轮六域，并用 [`legacy_map.json`](eval/suite/legacy_map.json) 保留旧集 ID 兼容映射；`python -m eval.suite.validate` 可对 schema、种子数据、知识库 stem 与分层分布做完整性校验（已接入 CI）。
 
-在此之上，`eval/suite/judge.py` 提供确定性规则裁判（intent 为诊断项，红线一票否决），`eval/suite/harness.py` 用独立 SQLite 快照逐 case 重置订单状态并回放多轮 HITL，输出分层得分卡与 bad case 清单。本地实测命令：`python -m eval.suite.harness --fast --gate`（每域 8 条高优先级快检）、`--cases CS-D5-010,...`（定向回归）、`--split main` / `--split holdout`（完整主集与盲测集）；该回放需要本地模型权重与 OpenAI 兼容 API Key，因此不进入公开 CI。政策路径还设有证据充分性裁判，只有证据明确覆盖问题中的具体限定条件才允许作答，否则直接拒答。
+在此之上，`eval/suite/judge.py` 提供确定性规则裁判（intent 为诊断项，红线一票否决），`eval/suite/harness.py` 用独立 SQLite 快照逐 case 重置订单状态并回放多轮 HITL，输出分层得分卡与 bad case 清单。本地实测命令：`python -m eval.suite.harness --fast --gate`（每域 8 条高优先级快检）、`--cases CS-D5-010,...`（定向回归）、`--split main` / `--split holdout`（完整主集与盲测集）；该回放需要本地模型权重与 OpenAI 兼容 API Key，因此不进入公开 CI。政策路径还设有证据充分性裁判，只有证据明确覆盖问题中的具体限定条件才允许作答，否则直接拒答。Phase 3 的复核工具链位于同目录：`python -m eval.suite.model_judge` 用 LLM 结构化输出忠实度与引用支持，`python -m eval.suite.agreement sample` 固定种子抽取「全部 bad case + 20 条通过 case」、`kappa` 计算人工与模型裁判的 Cohen's κ，`python -m eval.suite.ledger` 生成含根因分类、修复 commit、回归 case 与前后指标的 bad case 台账。
+
+suite_v1 独立口径的实测记录（使用 `.env` 中配置的 OpenAI 兼容模型，与上文 `eval/MEASURED.md` 的离线评测不是同一次运行，不混算）：310 条主集首轮基线任务成功率 0.6806、红线 5，按台账逐项修复写操作归属校验、HITL 拒绝与重确认、商品检索核心词截断、证据充分性池与跨轮身份隔离后升至 0.8032、红线 1（D2 政策检索的细分证据召回仍是主要失败来源，逐条根因见 [`BAD_CASE_LEDGER.md`](eval/suite/BAD_CASE_LEDGER.md)）；48 条快检门禁为 48/48 通过、红线 0、拒答准确率 1.0、策略准确率 1.0、工具主命中与参数有效率 1.0（P50 4.59s / P95 10.9s）。
 
 订单与商品主链路另有专项回归集 [`eval/order_product_cases.json`](eval/order_product_cases.json)（25 条真实问法 + 4 个确认态变体），独立统计路由准确率、工具参数有效率、商品命中率、HITL 闭环成功率与误导性降级率，不混进 215 条政策检索集口径。用 `audit_probe.py` 采集真实回答轨迹后，可由 `python -m eval.score_order_product <audit_report.json>` 自动核算这五项指标；最近一次实测为路由 100%、工具参数有效率 100%、商品命中 100%、HITL 闭环 100%、误导性降级 0（P95 单请求 7.55s，含 DeepSeek 网络往返）。`tests/integration/test_order_product_regression.py` 在离线 LLM 下确定性地覆盖同一批契约：确认态短路直达执行器、跨用户/跨会话隔离、退款进度只读查询、商品关键词与同义词检索、写前状态校验、订单列表按身份过滤，以及轨迹中的 `router_source` / `planner_source` / `fallback_reason` 降级标记。
 
@@ -242,7 +244,7 @@ Windows 下也可以直接双击 `启动可视化界面.bat`：它会自动选�
 
 有几个口径容易被误读，这里主动说明。评测表里的 39 篇是本次标注的金标语料子集，`knowledge/` 目录当前含 280 篇演示文档，评测子集是其中一部分，两者不是同一个数字；意图的 98.2% 含一层规则覆盖，不是纯 LLM 分类器的成绩；检索增益来自 bge 向量召回、RRF 融合与 Cross-Encoder 精排的叠加，本仓库不单独宣称 RRF 必然优于单路；分层集按单跳、多跳、跨条款、无答案四类统计，拒答率 93% 对应其中的无答案子集，而不是全量；幻觉评测使用同模型裁判，结论偏乐观；并发延迟是 50 并发下的 P95，与离线单请求的端到端耗时不是同一指标；回归测试那一行是 2026-10-10 单独复测的，与上面的评测指标不是同一次运行，当天下午补了 `eval` 指标与检索核心路径的单测后由 75 增至 154。
 
-运行配置说明：`app/config/settings.py` 默认生成模型为 `deepseek-flash`，可通过 `.env` 中的 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` 切换到任意 OpenAI 兼容接口（`.env` 不入仓）；上表实测数字来自 2026-08-22 使用 `deepseek-chat` 的那次离线评测，两者不是同一次运行；回归测试已于本轮更新至 191 passed（新增商品卡、身份绑定、人工工单与订单/商品主链路确定性回归集，章节标题字段加权索引、统一评测集完整性、裁判与多轮上下文继承单测），未改动任何上表评测口径。
+运行配置说明：`app/config/settings.py` 默认生成模型为 `deepseek-flash`，可通过 `.env` 中的 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` 切换到任意 OpenAI 兼容接口（`.env` 不入仓）；上表实测数字来自 2026-08-22 使用 `deepseek-chat` 的那次离线评测，两者不是同一次运行；回归测试已于本轮更新至 199 passed（新增商品卡、身份绑定、人工工单与订单/商品主链路确定性回归集，章节标题字段加权索引、统一评测集完整性、裁判与多轮上下文继承、证据门槛与写操作安全修复单测），未改动任何上表评测口径。
 
 复现命令：
 

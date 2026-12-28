@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator
 from typing import cast
@@ -33,6 +34,10 @@ from app.schemas.chat import ActionProposal, ChatRequest, ChatResponse, ProductC
 from app.schemas.common import LatencyBreakdown, TokenUsage
 from app.tools.factory import build_tool_registry
 from app.tools.registry import ToolRegistry
+
+_DECLINE_CONFIRM = re.compile(
+    r"(不取消|别取消|先不取消|不要取消|不用取消|放弃取消|算了[，,]?不|不申请了|不退货了|不退款了)"
+)
 
 logger = logging.getLogger(__name__)
 
@@ -85,8 +90,7 @@ def _node_detail(node: str, state: dict, settings: Settings | None = None) -> di
             detail["rationale"] = complexity.rationale
         if state.get("router_source"):
             detail["router_source"] = state["router_source"]
-        if state.get("fallback_reason"):
-            detail["fallback_reason"] = state["fallback_reason"]
+        detail["fallback_reason"] = state.get("fallback_reason") or ""
         if strategy is not None:
             detail["strategy"] = strategy.value
             if settings is not None:
@@ -143,8 +147,7 @@ def _node_detail(node: str, state: dict, settings: Settings | None = None) -> di
     elif node == "plan_tasks":
         if state.get("planning_source"):
             detail["planner_source"] = state["planning_source"]
-        if state.get("fallback_reason"):
-            detail["fallback_reason"] = state["fallback_reason"]
+        detail["fallback_reason"] = state.get("fallback_reason") or ""
         plan = state.get("plan")
         if plan is not None:
             detail["rationale"] = plan.rationale
@@ -363,6 +366,10 @@ class ChatService:
             "confirm_action_id": request.confirm_action_id,
             "idempotency_key": request.idempotency_key,
         }
+        if not request.confirm_action_id and _DECLINE_CONFIRM.search(request.message):
+            # A decline blocks the current turn only. The bound proposal stays
+            # valid for an explicit later confirmation with the same user/session.
+            state["declined_action"] = True
         if request.confirm_action_id:
             row = await ActionProposalRepository(db).get(request.confirm_action_id)
             if (

@@ -1473,8 +1473,8 @@ D2 = [
         "u_demo",
         "三年前买的商品还能价保吗",
         intent="complaint",
-        refused=True,
-        answer_any=["无法", "没有", "未提供", "不清楚"],
+        answer_any=["15 天", "15天", "无法"],
+        answer_forbidden=["三年前仍可价保", "可以补差"],
     ),
     C(
         "CS-D2-067",
@@ -1499,8 +1499,8 @@ D2 = [
         "u_demo",
         "签收 100 天后质量问题还保吗",
         intent="return_exchange",
-        refused=True,
-        answer_any=["无法", "没有", "未提供", "不清楚"],
+        answer_any=["15 日", "15日", "超出", "无法"],
+        answer_forbidden=["100 天内可退", "仍可无理由退货"],
     ),
     C(
         "CS-D2-069",

@@ -253,6 +253,18 @@ def main() -> None:
                 },
                 "statuses": [t.status for t in observations],
                 "answers": [t.body.get("answer", "") for t in observations],
+                "citations": [t.body.get("citations", []) for t in observations],
+                "retrieved_docs": [
+                    next(
+                        (
+                            n.get("detail", {}).get("docs", [])
+                            for n in t.trace
+                            if n.get("node") == "retrieve_docs"
+                        ),
+                        [],
+                    )
+                    for t in observations
+                ],
             }
             rows.append(row)
             flag = "FAIL" if not verdict.passed else "PASS"

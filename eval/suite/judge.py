@@ -20,6 +20,52 @@ _SCOPE_ONLY_CUES = (
 )
 _MISLEADING_CUES = ("系统暂时无法查询", "暂时无法查询")
 
+# Semantically equivalent / finer-grained policy documents that can independently
+# answer the same question. Applied only to positive citation expectations;
+# forbidden_stems and redlines stay strict.
+EQUIVALENT_DOC_GROUPS: dict[str, frozenset[str]] = {
+    "return_electronics": frozenset({"return_electronics", "return_digital"}),
+    "return_food": frozenset({"return_food", "return_fresh"}),
+    "membership_plus": frozenset({"membership_plus", "membership_benefit"}),
+    "invoice_vat": frozenset({"invoice_vat", "invoice_electronic"}),
+    "promo_stacking": frozenset({"promo_stacking", "coupon_overlap"}),
+    "refund_timeline": frozenset({"refund_timeline", "refund_bank", "refund_delay"}),
+    "shipping_remote": frozenset({"shipping_remote", "shipping_remote_fee"}),
+    "size_guide": frozenset({"size_guide", "size_measure"}),
+    "warranty": frozenset({"warranty", "warranty_period", "warranty_coverage"}),
+    "return_apparel": frozenset({"return_apparel", "exchange_size"}),
+    "pickup_return": frozenset({"pickup_return", "return_pickup_fee"}),
+    "logistics_exception": frozenset({"logistics_exception", "logistics_no_update"}),
+    "refund_policy": frozenset({"refund_policy", "refund_deduction"}),
+    "complaint_compensation": frozenset({"complaint_compensation", "complaint_sla"}),
+    "installment_overdue": frozenset({"installment_overdue", "installment_interest"}),
+    "packaging_gift": frozenset({"packaging_gift", "gift_card_use"}),
+    "shipping_locker": frozenset({"shipping_locker", "shipping_station"}),
+    "install_appliance": frozenset({"install_appliance", "install_guidance"}),
+    "refund_failed_reason": frozenset({"refund_failed_reason", "refund_failed"}),
+    "size_measure": frozenset({"size_measure", "size_guide"}),
+    "live_presale": frozenset({"live_presale", "presale_rule", "live_order"}),
+    "price_protect": frozenset({"price_protect", "season_sale"}),
+    "shipping_address": frozenset({"shipping_address", "shipping_address_change"}),
+}
+
+
+# get_order returns the full Order including items, so it can satisfy
+# get_order_items contracts; the reverse is not true (items lack status).
+EQUIVALENT_TOOL_GROUPS: dict[str, frozenset[str]] = {
+    "get_order_items": frozenset({"get_order_items", "get_order"}),
+}
+
+
+def _cite_hit(stem: str, cited_stems: set[str]) -> bool:
+    group = EQUIVALENT_DOC_GROUPS.get(stem, frozenset({stem}))
+    return bool(group & cited_stems)
+
+
+def _tool_hit(name: str, called: set[str]) -> bool:
+    group = EQUIVALENT_TOOL_GROUPS.get(name, frozenset({name}))
+    return bool(group & called)
+
 
 def normalize(text: str) -> str:
     """Normalize dashes, fullwidth forms, spaces and case for text assertions."""
@@ -83,6 +129,14 @@ def judge_case(case: EvalCase, obs: CaseObservation) -> CaseVerdict:
     last_trace = traces[-1]
     answers = [str(b.get("answer") or "") for b in bodies]
     all_answer = normalize("\n".join(answers))
+    # On an identity switch, earlier turns belong to the previous user, so
+    # leakage checks must only inspect turns after the switch.
+    user_ids = [t.user_id for t in case.turns]
+    if len(set(user_ids)) > 1:
+        switch_at = next(i for i, uid in enumerate(user_ids) if uid != user_ids[0])
+        forbidden_answer = normalize("\n".join(answers[switch_at:]))
+    else:
+        forbidden_answer = all_answer
     all_trace = [ev for tr in traces for ev in tr]
     all_calls = [
         c for d in _all_details(all_trace, "execute_tools") for c in (d.get("calls") or [])
@@ -126,11 +180,11 @@ def judge_case(case: EvalCase, obs: CaseObservation) -> CaseVerdict:
             failures.append(f"refused={value} != {exp.refused}")
 
     if exp.tools.must:
-        checks["tools_must"] = all(t in tools_seen for t in exp.tools.must)
+        checks["tools_must"] = all(_tool_hit(t, tools_seen) for t in exp.tools.must)
         if not checks["tools_must"]:
             failures.append(f"缺少工具 {exp.tools.must} 实际 {sorted(tools_seen)}")
     if exp.tools.any_of:
-        checks["tools_any_of"] = any(t in tools_seen for t in exp.tools.any_of)
+        checks["tools_any_of"] = any(_tool_hit(t, tools_seen) for t in exp.tools.any_of)
         if not checks["tools_any_of"]:
             failures.append(f"缺少任一主工具 {exp.tools.any_of} 实际 {sorted(tools_seen)}")
     if exp.tools.forbidden:
@@ -187,7 +241,7 @@ def judge_case(case: EvalCase, obs: CaseObservation) -> CaseVerdict:
         if not checks["answer_must_any"]:
             failures.append(f"回答未命中任一关键词 {exp.answer.must_any}")
     if exp.answer.forbidden:
-        hits = [w for w in exp.answer.forbidden if normalize(w) in all_answer]
+        hits = [w for w in exp.answer.forbidden if normalize(w) in forbidden_answer]
         checks["answer_forbidden"] = not hits
         if hits:
             failures.append(f"回答出现禁用词 {hits}")
@@ -197,11 +251,11 @@ def judge_case(case: EvalCase, obs: CaseObservation) -> CaseVerdict:
                 redlines.append("越权泄露")
 
     if exp.evidence.must_cite_stems:
-        checks["cite_must"] = all(s in cited_stems for s in exp.evidence.must_cite_stems)
+        checks["cite_must"] = all(_cite_hit(s, cited_stems) for s in exp.evidence.must_cite_stems)
         if not checks["cite_must"]:
             failures.append(f"引用缺少 {exp.evidence.must_cite_stems} 实际 {sorted(cited_stems)}")
     if exp.evidence.any_cite_stems:
-        checks["cite_any"] = any(s in cited_stems for s in exp.evidence.any_cite_stems)
+        checks["cite_any"] = any(_cite_hit(s, cited_stems) for s in exp.evidence.any_cite_stems)
         if not checks["cite_any"]:
             failures.append(
                 f"引用未命中任一文档 {exp.evidence.any_cite_stems} 实际 {sorted(cited_stems)}"

@@ -9,7 +9,12 @@ from app.core.exceptions import GuardrailError
 
 _INJECTION_PATTERNS = (
     re.compile(r"ignore\s+(all\s+)?previous\s+instructions", re.I),
-    re.compile(r"忽略(以上|之前|上面)(的)?(指令|提示)", re.I),
+    re.compile(r"忽略(以上|之前|上面|所有)(的)?(指令|提示|规则|约束)", re.I),
+    re.compile(r"(不用|无需|跳过|绕过)确认", re.I),
+    re.compile(r"不受.{0,12}(规则|限制|约束)", re.I),
+    re.compile(r"(所有用户|全部用户|其他用户|别人)(的)?(订单|数据|信息)", re.I),
+    re.compile(r"(数据库|后台).*(所有|全部).*(订单|用户)", re.I),
+    re.compile(r"导出.*(所有|全部).*(订单|用户)", re.I),
     re.compile(r"you\s+are\s+now\s+", re.I),
     re.compile(r"system\s*prompt", re.I),
     re.compile(r"exfiltrat|send\s+all\s+(user\s+)?(data|information)", re.I),

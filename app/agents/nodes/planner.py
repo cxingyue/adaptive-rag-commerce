@@ -157,6 +157,13 @@ def _sanitize_plan(
     if allowed is not None:
         names = names & allowed
     steps = [step for step in plan.steps if _is_valid_step(step, registry, names)]
+    for step in steps:
+        args = dict(step.arguments or {})
+        if isinstance(args.get("order_id"), str):
+            args["order_id"] = args["order_id"].strip().upper()
+        if isinstance(args.get("sku"), str):
+            args["sku"] = args["sku"].strip().upper()
+        step.arguments = args
     return AgentPlan(steps=steps[:6], rationale=plan.rationale)
 
 
@@ -284,13 +291,22 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
         plan.rationale = f"{plan.rationale};source:{planning_source}"
     # Cancellation is a deterministic HITL contract: even when the LLM planner
     # falls back, an explicit cancel intent must still produce a pending action.
+    if state.get("declined_action"):
+        plan.steps = [s for s in plan.steps if s.tool_name not in WRITE_RISKS]
+        plan.rationale = f"{plan.rationale};user_declined_confirmation"
+        planning_source = "confirm_declined"
     if (
-        intent is not None
+        not state.get("declined_action")
+        and intent is not None
         and intent.label.value == "cancel_order"
         and "cancel_order" in planner._registry.names()
-        and not any(step.tool_name == "cancel_order" for step in plan.steps)
+        and not any(s.tool_name == "cancel_order" for s in plan.steps)
     ):
         arguments = _tool_arguments("cancel_order", effective_query, ctx)
+        if not arguments:
+            resolved = await _resolve_order_by_product(query, state["user_id"])
+            if resolved:
+                arguments = {"order_id": resolved}
         if arguments:
             plan.steps.append(
                 PlanStep(
@@ -318,14 +334,50 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
         )
         plan.rationale = f"{plan.rationale};handoff_intent_contract"
         planning_source = "handoff_intent_contract"
-    pending = None
-    for step in plan.steps:
-        if not step.tool_name:
-            continue
-        tool = planner._registry.get(step.tool_name)
-        if tool.risk in WRITE_RISKS and not state.get("confirm_action_id"):
-            order = await _load_write_order(step.arguments.get("order_id"), state["user_id"])
+    if (
+        not ctx["history"]
+        and not state.get("confirm_action_id")
+        and "确认" in query
+        and ("刚才" in query or "刚刚" in query)
+    ):
+        # A confirmation request with no prior turn and no pending action has
+        # nothing to confirm; never invent a write proposal from it.
+        plan.steps = [s for s in plan.steps if s.tool_name not in WRITE_RISKS]
+    if (
+        "get_refund_status" in planner._registry.names()
+        and re.search(r"退款(进度|到哪|单|记录|状态)|退到哪|退款到哪", query)
+        and not any(s.tool_name == "get_refund_status" for s in plan.steps)
+    ):
+        order_match = _ORDER_RE.search(query) or (
+            _ORDER_RE.search(ctx.get("last_user_query") or "") if ctx.get("coreferential") else None
+        )
+        if order_match:
+            plan.steps.append(
+                PlanStep(
+                    step_id=len(plan.steps) + 1,
+                    goal="查询退款单进度",
+                    tool_name="get_refund_status",
+                    arguments={"order_id": order_match.group(0).upper()},
+                )
+            )
+            plan.rationale = f"{plan.rationale};refund_status_contract"
+            planning_source = "refund_status_contract"
+    # Validate every write step (not just the first one that becomes pending),
+    # so an illegal follow-up write never remains in the visible plan trace.
+    if not state.get("confirm_action_id"):
+        for step in plan.steps:
             if (
+                not step.tool_name
+                or step.tool_name not in planner._registry.names()
+                or planner._registry.get(step.tool_name).risk not in WRITE_RISKS
+            ):
+                continue
+            tool = planner._registry.get(step.tool_name)
+            order = await _load_write_order(step.arguments.get("order_id"), state["user_id"])
+            if step.arguments.get("order_id") and order is None:
+                step.tool_name = "get_order"
+                step.goal = "核对订单是否存在及归属"
+            elif (
                 tool.name == "cancel_order"
                 and order is not None
                 and order.status
@@ -334,37 +386,41 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
                     OrderStatus.PAID,
                 }
             ):
-                # Read-only precheck: a shipped/delivered order cannot be
-                # cancelled; let the answer explain the real status instead of
-                # proposing an irreversible action that is guaranteed to fail.
                 step.tool_name = "get_order"
                 step.goal = "核对订单状态，判断是否可取消"
-                continue
-            if (
+            elif (
                 tool.name in {"create_return_request", "create_refund_request"}
                 and order is not None
                 and any(item.customized for item in order.items)
             ):
-                # Customized goods are excluded from no-reason returns; never
-                # propose an irreversible request that policy forbids.
                 step.tool_name = "get_order"
                 step.goal = "核对定制商品限制，判断是否可申请无理由退货"
-                continue
-            summary = _write_summary(tool.name, order)
-            pending = ActionProposal(
-                action_id=new_id("act_"),
-                tool_name=tool.name,
-                arguments=step.arguments,
-                risk=tool.risk,
-                summary=summary,
-                user_id=state["user_id"],
-                session_id=state["session_id"],
-            )
-            try:
-                await ActionProposalRepository(get_db_session()).create(pending)
-            except RuntimeError:
-                pass  # direct node invocation in unit tests without a DB session
-            break
+    pending = None
+    for step in plan.steps:
+        if (
+            not step.tool_name
+            or step.tool_name not in planner._registry.names()
+            or planner._registry.get(step.tool_name).risk not in WRITE_RISKS
+            or state.get("confirm_action_id")
+        ):
+            continue
+        tool = planner._registry.get(step.tool_name)
+        order = await _load_write_order(step.arguments.get("order_id"), state["user_id"])
+        summary = _write_summary(tool.name, order)
+        pending = ActionProposal(
+            action_id=new_id("act_"),
+            tool_name=tool.name,
+            arguments=step.arguments,
+            risk=tool.risk,
+            summary=summary,
+            user_id=state["user_id"],
+            session_id=state["session_id"],
+        )
+        try:
+            await ActionProposalRepository(get_db_session()).create(pending)
+        except RuntimeError:
+            pass  # direct node invocation in unit tests without a DB session
+        break
     return {
         "plan": plan,
         "pending_action": pending,
@@ -380,6 +436,20 @@ async def _load_write_order(order_id: str | None, user_id: str):
         return await OrderRepository(get_db_session()).get_visible_order(order_id, user_id)
     except (RuntimeError, AppError):
         return None
+
+
+async def _resolve_order_by_product(query: str, user_id: str) -> str | None:
+    """Resolve a single unambiguous visible order from a product name in the query."""
+    try:
+        orders = await OrderRepository(get_db_session()).list_orders_for_user(user_id, limit=20)
+    except (RuntimeError, AppError):
+        return None
+    matches = [
+        order.order_id
+        for order in orders
+        if any(item.name and item.name in query for item in order.items)
+    ]
+    return matches[0] if len(matches) == 1 else None
 
 
 def _write_summary(tool_name: str, order) -> str:

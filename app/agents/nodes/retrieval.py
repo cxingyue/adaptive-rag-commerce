@@ -37,30 +37,37 @@ async def retrieval_node(
         if strategy == RetrievalStrategy.MULTI
         else settings.retrieval_top_k_simple
     )
+    gate_enabled = settings.evidence_gate_enabled and strategy in {
+        RetrievalStrategy.SINGLE,
+        RetrievalStrategy.MULTI,
+    }
+    # The sufficiency gate needs a wider candidate pool than the final answer
+    # context: a policy question may be answered by doc #5 while only top-3
+    # chunks are shown to the generator.
+    search_top_k = max(top_k, settings.retrieval_top_k_complex) if gate_enabled else top_k
     debug: dict = {
         "strategy": strategy.value if strategy else None,
         "top_k": top_k,
         "search_query": search_query,
     }
     if strategy == RetrievalStrategy.MULTI:
-        chunks = await self_rag.retrieve(search_query, top_k=top_k, debug=debug)
+        chunks = await self_rag.retrieve(search_query, top_k=search_top_k, debug=debug)
         rewritten = [hop["query"] for hop in debug.get("hops", [])] or [search_query]
     else:
         missing_aspect = f"对话上下文：{ctx['last_user_query']}" if search_query != query else ""
         rewritten = await rewriter.rewrite(search_query, missing_aspect=missing_aspect)
-        candidates = await retriever.retrieve(rewritten[0], top_k=top_k)
+        candidates = await retriever.retrieve(rewritten[0], top_k=search_top_k)
         debug["candidates"] = len(candidates)
-        chunks = await reranker.rerank(rewritten[0], candidates, top_n=settings.rerank_top_n)
+        rerank_n = (
+            max(settings.rerank_top_n, search_top_k) if gate_enabled else settings.rerank_top_n
+        )
+        chunks = await reranker.rerank(rewritten[0], candidates, top_n=rerank_n)
         debug["kept"] = len(chunks)
     latency = state.get("latency") or LatencyBreakdown()
     latency.retrieval_ms = (time.perf_counter() - started) * 1000
-    if (
-        settings.evidence_gate_enabled
-        and strategy in {RetrievalStrategy.SINGLE, RetrievalStrategy.MULTI}
-        and chunks
-    ):
+    if gate_enabled and chunks:
         gate_query = rewritten[0] if strategy != RetrievalStrategy.MULTI else query
-        gate = await gate_chunks(gate_query, chunks, llm)
+        gate = await gate_chunks(gate_query, chunks, llm, limit=search_top_k)
         debug["evidence_gate"] = "supported" if gate.supported else "unsupported"
         debug["missing_condition"] = gate.missing_condition
         if not gate.supported:
@@ -72,6 +79,9 @@ async def retrieval_node(
                 "refusal_reason": "evidence_gap",
                 "latency": latency,
             }
+        if strategy == RetrievalStrategy.SINGLE:
+            chunks = chunks[:top_k]
+            debug["kept"] = len(chunks)
     return {
         "retrieved_chunks": chunks,
         "rewritten_queries": rewritten,

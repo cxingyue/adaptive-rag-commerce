@@ -77,6 +77,16 @@ async def faithfulness_node(
     chunks = state.get("retrieved_chunks") or []
     tools = state.get("tool_results") or []
     tool_text = str([t.model_dump() for t in tools])
+    if any(
+        any(
+            isinstance(item, dict) and item.get("customized")
+            for item in ((t.output or {}).get("items") or [])
+        )
+        for t in tools
+    ):
+        tool_text += (
+            "\n系统规则证据：定制商品不支持七天无理由退货/退款；质量问题可走质量问题售后通道。"
+        )
     # Answers about the conversation itself ("我刚刚说了什么") are grounded in
     # chat history, not retrieved documents. Include history as tool evidence so
     # the faithfulness judge does not flag it as hallucination and overwrite it.

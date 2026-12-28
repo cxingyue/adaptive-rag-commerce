@@ -165,8 +165,20 @@ class OrderRepository:
         if not keywords:
             return []
         terms = [query.strip()] + keywords
+        # Core terms are the leading (highest-weight) synonyms for the subject;
+        # restricting the pool to items matching one of them prevents broad
+        # descriptors like "防水 / 运动 / 300" from pulling unrelated SKUs.
+        core = [k.lower() for k in keywords[:3]]
+        pool = [
+            row
+            for row in rows
+            if any(
+                c in ((row.name or "") + (row.tags or "") + (row.category or "")).lower()
+                for c in core
+            )
+        ]
         scored: list[tuple[int, int, ProductRow]] = []
-        for index, row in enumerate(rows):
+        for index, row in enumerate(pool or rows):
             name = (row.name or "").lower()
             category = (row.category or "").lower()
             tags = (row.tags or "").lower()

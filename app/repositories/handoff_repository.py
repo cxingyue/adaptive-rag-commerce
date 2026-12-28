@@ -77,6 +77,27 @@ class ActionProposalRepository:
         row.status = "used"
         await self._session.flush()
 
+    async def decline_pending(self, *, user_id: str, session_id: str) -> int:
+        """Invalidate all outstanding proposals in a session after user declines."""
+        rows = (
+            (
+                await self._session.execute(
+                    select(ActionProposalRow).where(
+                        ActionProposalRow.user_id == user_id,
+                        ActionProposalRow.session_id == session_id,
+                        ActionProposalRow.status == "pending",
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for row in rows:
+            row.status = "rejected"
+        if rows:
+            await self._session.flush()
+        return len(rows)
+
 
 class HandoffTicketRepository:
     def __init__(self, session: AsyncSession) -> None:

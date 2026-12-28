@@ -30,6 +30,15 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
     chunks = state.get("retrieved_chunks") or []
     tools = state.get("tool_results") or []
     pending = state.get("pending_action")
+    if state.get("declined_action"):
+        latency = state.get("latency") or LatencyBreakdown()
+        latency.llm_ms = (time.perf_counter() - started) * 1000
+        return {
+            "final_answer": "已按你的意愿放弃该操作，订单保持原状态，未取消，也不会执行写入。",
+            "citations": [],
+            "refused": False,
+            "latency": latency,
+        }
     # A pending confirmation turns before user approval must surface the proposal;
     # once confirmed (execute_tools has run), answer from the real tool results.
     if pending and not state.get("confirm_action_id"):
@@ -54,7 +63,12 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
 
     # AGENT paths can also rely solely on search_knowledge chunks; apply the
     # same sufficiency gate when no policy document was already checked.
-    if strategy == RetrievalStrategy.AGENT and not chunks and tool_text != "(无)":
+    if (
+        strategy == RetrievalStrategy.AGENT
+        and not chunks
+        and tool_text != "(无)"
+        and not _has_system_lookup_failure(tool_text)
+    ):
         knowledge_evidence = _knowledge_evidence(tools)
         if knowledge_evidence:
             gate = await gate_evidence_text(state["user_query"], knowledge_evidence, llm)
@@ -129,6 +143,9 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
     ]
     latency = state.get("latency") or LatencyBreakdown()
     latency.llm_ms = (time.perf_counter() - started) * 1000
+    custom_note = _customized_return_note(tools, state["user_query"], payload.answer)
+    if custom_note:
+        payload.answer = f"{payload.answer}\n{custom_note}"
     prev_usage = state.get("token_usage") or TokenUsage()
     merged = TokenUsage(
         prompt_tokens=prev_usage.prompt_tokens + usage.prompt_tokens,
@@ -243,6 +260,30 @@ def _knowledge_evidence(tools: list) -> str:
                     f"{item.get('content', '')}"
                 )
     return "\n\n".join(blocks[:6])
+
+
+def _customized_return_note(tools: list, query: str, answer: str) -> str:
+    """State the customized-goods return boundary when order items are customized."""
+    if not any(k in query for k in ("退货", "退款", "无理由")):
+        return ""
+    if any(k in query for k in ("质量问题", "破损", "错发", "少件")):
+        return ""
+    if "不支持" in answer and "定制" in answer:
+        return ""
+    for result in tools:
+        output = result.output or {}
+        items = output.get("items") or []
+        if any(isinstance(it, dict) and it.get("customized") for it in items):
+            return "按平台政策，定制商品不支持七天无理由退货/退款；如存在质量问题可走质量问题售后通道。"
+    return ""
+
+
+def _has_system_lookup_failure(tool_text: str) -> bool:
+    """True when a real system lookup returned not-found / no-permission."""
+    lowered = tool_text.lower()
+    return any(
+        cue in lowered for cue in ("order not found", "not found", "无权", "不存在", "未找到")
+    )
 
 
 def _pending_precheck_note(tools: list, query: str, action_tool: str = "") -> str:

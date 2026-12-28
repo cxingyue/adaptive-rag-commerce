@@ -36,6 +36,7 @@ class AgentState(TypedDict, total=False):
     tool_results: list[ToolResult]
     pending_action: ActionProposal | None
     confirm_action_id: str | None
+    declined_action: bool
     idempotency_key: str | None
     final_answer: str | None
     citations: list[Citation]

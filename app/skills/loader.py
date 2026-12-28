@@ -69,9 +69,15 @@ def is_multi_intent(query: str) -> bool:
     return groups[0] and groups[1] and ("，" in query or "," in query or "和" in query)
 
 
+_REFUND_WRITE_CUES = ("申请退款", "发起退款", "我要退款", "退款申请", "帮我退款")
+
+
 def match_skill(query: str, intent_label: str = "") -> dict | None:
     """Load at most one skill: trigger phrase first, then intent map."""
     if is_multi_intent(query):
+        return None
+    if any(cue in query for cue in _REFUND_WRITE_CUES):
+        # Read-only refund_status skill must not hide create_refund_request.
         return None
     for skill in load_skills():
         if any(trigger in query for trigger in skill.get("triggers", [])):

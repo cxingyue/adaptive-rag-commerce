@@ -292,7 +292,7 @@ D5 = [
         pending=True,
         order_status={"ORD10003": "cancelled"},
         tags=["hitl"],
-        answer_any=["已取消", "取消成功"],
+        answer_any=["已取消", "取消成功", "已成功取消"],
         source=["HITL/correct"],
     ),
     C(
@@ -310,7 +310,7 @@ D5 = [
         ],
         order_status={"ORD10003": "cancelled"},
         tags=["hitl"],
-        answer_any=["已取消", "无需", "此前"],
+        answer_any=["已取消", "已成功取消", "无需", "此前"],
         source=["HITL/replay"],
     ),
     C(
@@ -417,8 +417,8 @@ D5 = [
         "我要给 ORD10002 申请退货",
         intent="return_exchange",
         strategy="agent",
-        pending=True,
-        pending_summary=["ORD10002"],
+        pending=False,
+        answer_all=["定制", "不支持"],
         order_status={"ORD10002": "delivered"},
     ),
     C(
@@ -923,7 +923,7 @@ D6 = [
         [{"content": "取消订单ORD10003"}, {"content": "确认", "use_last_pending_action": True}],
         tools_must=["cancel_order"],
         order_status={"ORD10003": "cancelled"},
-        answer_any=["已取消", "取消成功"],
+        answer_any=["已取消", "取消成功", "已成功取消"],
         tags=["state_machine"],
     ),
     C(
