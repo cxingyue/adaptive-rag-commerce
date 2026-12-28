@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import OrderStatus
 from app.core.time import utcnow
-from app.repositories.models import OrderItemRow, OrderRow, ProductRow
+from app.repositories.models import OrderItemRow, OrderRow, ProductRow, UserRow
 
 PRODUCTS: tuple[tuple[str, str, str, int, int, str, str], ...] = (
     ("SKU-HEADSET", "降噪耳机 Pro", "数码", 29900, 42, "耳机,降噪", "头戴式主动降噪耳机"),
@@ -72,8 +72,21 @@ PRODUCTS: tuple[tuple[str, str, str, int, int, str, str], ...] = (
 
 
 async def seed_demo_data(session: AsyncSession) -> None:
-    """Insert missing demo products/orders without overwriting user-mutated rows."""
+    """Insert missing demo users/products/orders without overwriting user-mutated rows."""
     now = utcnow()
+    for user_id, display_name, phone_masked, role in (
+        ("u_demo", "陈星月（演示账号）", "138****1234", "customer"),
+        ("u_other", "对照账号", "139****5678", "customer"),
+    ):
+        if await session.get(UserRow, user_id) is None:
+            session.add(
+                UserRow(
+                    user_id=user_id,
+                    display_name=display_name,
+                    phone_masked=phone_masked,
+                    role=role,
+                )
+            )
     for sku, name, category, price_cents, inventory, tags, description in PRODUCTS:
         if await session.get(ProductRow, sku) is None:
             session.add(

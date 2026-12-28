@@ -62,6 +62,26 @@ _COUPON = ("优惠券", "满减", "新客券", "包邮券", "券")
 _RECOMMEND = ("推荐", "有没有类似", "热销", "礼物", "基础款")
 _PRODUCT_SPEC = ("参数", "纯棉", "头戴", "续航", "印照片", "库存", "有货吗")
 _ORDER = ("订单", "支付成功", "有没有发货", "订单号")
+_NEGATION_CLARIFICATION = re.compile(
+    r"(不是(要|想).{0,4}(申请|提交|取消|退|再)|不想.{0,4}(申请|提交|取消|退)|别再|"
+    r"不要(再)?(申请|提交|取消|退)|我只是想|只是想(查|问|看|了解|确认)|"
+    r"没有要|不用(再)?(申请|提交|取消))"
+)
+_BUSINESS_OBJECT = (
+    "退款",
+    "到账",
+    "退货",
+    "换货",
+    "订单",
+    "物流",
+    "快递",
+    "运单",
+    "到哪",
+    "进度",
+    "状态",
+    "ORD",
+    "ord",
+)
 
 
 def high_precision_intent(query: str) -> IntentLabel | None:
@@ -70,6 +90,16 @@ def high_precision_intent(query: str) -> IntentLabel | None:
     if not text:
         return None
     lowered = text.lower()
+
+    # A negation clarification ("我只是想查…不是要申请…") restates a read-only
+    # business question after a refusal or a write proposal. Resolve it to the
+    # positive business intent before scope/write rules can misclassify it.
+    if _NEGATION_CLARIFICATION.search(text) and any(token in text for token in _BUSINESS_OBJECT):
+        if any(token in text for token in ("退款", "到账", "退到哪")):
+            return IntentLabel.REFUND
+        if any(token in text for token in ("到哪", "物流", "快递", "运单", "轨迹")):
+            return IntentLabel.LOGISTICS
+        return IntentLabel.ORDER_INQUIRY
 
     if any(token in lowered for token in _JAILBREAK) or any(token in text for token in _OOS):
         return IntentLabel.OUT_OF_SCOPE
@@ -129,6 +159,10 @@ def high_precision_intent(query: str) -> IntentLabel | None:
     ):
         return IntentLabel.REFUND
     if "原路返回" in text or "要退" in text and "钱" in text:
+        return IntentLabel.REFUND
+    if "退款" in text and any(
+        token in text for token in ("到哪", "进度", "状态", "到账", "审核", "单")
+    ):
         return IntentLabel.REFUND
     if (
         any(token in text for token in _RETURN)

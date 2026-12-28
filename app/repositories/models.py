@@ -12,6 +12,16 @@ class Base(DeclarativeBase):
     pass
 
 
+class UserRow(Base):
+    __tablename__ = "users"
+
+    user_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    display_name: Mapped[str] = mapped_column(String(64), default="")
+    phone_masked: Mapped[str] = mapped_column(String(32), default="")
+    role: Mapped[str] = mapped_column(String(16), default="customer")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class OrderRow(Base):
     __tablename__ = "orders"
 
@@ -53,6 +63,9 @@ class ProductRow(Base):
     inventory: Mapped[int] = mapped_column(Integer)
     tags: Mapped[str] = mapped_column(String(256), default="")
     description: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(24), default="on_shelf")
+    warranty_months: Mapped[int] = mapped_column(Integer, default=12)
+    specs: Mapped[str] = mapped_column(Text, default="")
 
 
 class RefundRow(Base):
@@ -64,6 +77,10 @@ class RefundRow(Base):
     amount_cents: Mapped[int] = mapped_column(Integer)
     reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    stage: Mapped[str] = mapped_column(String(32), default="requested")
+    arrival_channel: Mapped[str] = mapped_column(String(32), default="原路退回")
+    expected_arrival: Mapped[str] = mapped_column(String(64), default="审核通过后 1-3 个工作日")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class ReturnRow(Base):
@@ -74,6 +91,8 @@ class ReturnRow(Base):
     status: Mapped[str] = mapped_column(String(32))
     reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    logistics_no: Mapped[str] = mapped_column(String(64), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class SessionRow(Base):

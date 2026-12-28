@@ -144,6 +144,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             headers={"Cache-Control": "no-store, max-age=0"},
         )
 
+    @app.get("/admin-console", include_in_schema=False)
+    async def admin_console() -> FileResponse:
+        """Business console for users, orders, refunds and products."""
+        page = Path(__file__).parent / "web" / "admin.html"
+        return FileResponse(
+            page,
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-store, max-age=0"},
+        )
+
     @app.get("/favicon.png", include_in_schema=False)
     async def favicon() -> FileResponse:
         """App icon used by the browser tab and the desktop app window."""

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adaptive-RAG 业务管理台</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  :root{
+    --bg:#faf9f7; --card:#ffffff; --soft:#f5f4f1; --line:#eae8e2;
+    --ink:#2b332f; --muted:#718078; --dim:#a6aea8;
+    --green:#2f6b5e; --green-dark:#26584e; --green-soft:#edf4f1; --green-line:#d3e4dd;
+    --amber:#8a6a3a; --amber-soft:#f8f3e9; --rose:#9d5555; --rose-soft:#f8eded;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1.6}
+  header{display:flex;align-items:center;gap:12px;padding:13px 22px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+  header .logo{width:38px;height:38px;border-radius:11px}
+  .brand b{font-size:15px;font-weight:600;display:block}
+  .brand span{font-size:11px;color:var(--muted)}
+  .spacer{flex:1}
+  button,select,input{font:inherit}
+  .btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:9px;cursor:pointer;font-size:12px;transition:.15s}
+  .btn:hover{border-color:var(--green-line);background:var(--green-soft);color:var(--green)}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.primary:hover{background:var(--green-dark);color:#fff}
+  .btn.sm{padding:4px 9px;font-size:11px;border-radius:7px}
+  .btn.danger{color:var(--rose)}
+  .btn.danger:hover{background:var(--rose-soft);border-color:var(--rose);color:var(--rose)}
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 22px 60px}
+  .tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--line);padding-bottom:10px}
+  .tab{border:1px solid transparent;background:transparent;color:var(--muted);padding:8px 15px;border-radius:9px;cursor:pointer;font-size:13px}
+  .tab.on{background:var(--green-soft);color:var(--green);border-color:var(--green-line);font-weight:600}
+  .panel{display:none}.panel.on{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .card h3{margin:0 0 10px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .card h3 .id{font-family:monospace;font-size:12px;color:var(--green);font-weight:500}
+  .meta{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:11.5px}
+  .meta b{color:var(--ink);font-weight:500}
+  .tag{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--green-soft);color:var(--green);font-size:11px}
+  .tag.wait{background:var(--amber-soft);color:var(--amber)}
+  .tag.stop{background:var(--rose-soft);color:var(--rose)}
+  .acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .items{margin-top:10px;padding:8px 10px;background:var(--soft);border-radius:8px;font-size:11.5px;color:var(--muted)}
+  .table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .table th,.table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
+  .table th{background:var(--soft);color:var(--muted);font-weight:500}
+  .table tr:last-child td{border-bottom:none}
+  .row-inline{display:inline-flex;align-items:center;gap:6px}
+  .row-inline input{width:64px;padding:4px 6px;border:1px solid var(--line);border-radius:6px}
+  .hint{color:var(--muted);font-size:11.5px;margin:0 0 14px}
+  .banner{padding:12px 16px;border-radius:10px;background:var(--green-soft);border:1px solid var(--green-line);color:var(--green);margin-bottom:16px;font-size:12px}
+  .banner.err{background:var(--rose-soft);border-color:var(--rose);color:var(--rose)}
+  .mono{font-family:Consolas,monospace;font-size:11px;color:var(--muted);word-break:break-all}
+  .empty{padding:28px;text-align:center;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="/favicon.png" alt="">
+  <div class="brand"><b>Adaptive-RAG 业务管理台</b><span>用户 · 订单 · 商品 · 售后，与客服 Agent 共用同一套数据库</span></div>
+  <div class="spacer"></div>
+  <label class="row-inline" style="font-size:12px;color:var(--muted)">当前身份
+    <select id="userSelect" class="btn sm"></select>
+  </label>
+  <button class="btn" id="refreshBtn">刷新数据</button>
+  <a class="btn primary" href="/" style="text-decoration:none">返回客服对话</a>
+</header>
+<div class="wrap">
+  <div id="banner" class="banner" style="display:none"></div>
+  <div class="tabs">
+    <button class="tab on" data-tab="orders">订单与售后</button>
+    <button class="tab" data-tab="products">商品管理</button>
+    <button class="tab" data-tab="users">用户与身份</button>
+    <button class="tab" data-tab="audit">审计与提案</button>
+  </div>
+
+  <section class="panel on" id="panel-orders">
+    <p class="hint">这里的每次状态变更都会写入 audit_logs；点「回对话验证」直接带着问题回到客服界面，验证 Agent 是否读到同一份新状态。</p>
+    <div class="grid" id="orderGrid"></div>
+    <h3 style="margin:24px 0 10px">退款单与退货单</h3>
+    <div class="grid" id="aftersaleGrid"></div>
+  </section>
+
+  <section class="panel" id="panel-products">
+    <p class="hint">库存与上下架直接作用于商品检索和商品卡，不会另起一份演示数据。</p>
+    <table class="table"><thead><tr><th>SKU</th><th>商品</th><th>类目</th><th>价格</th><th>库存</th><th>状态</th><th>操作</th></tr></thead><tbody id="productBody"></tbody></table>
+  </section>
+
+  <section class="panel" id="panel-users">
+    <p class="hint">切换当前身份后，订单与售后列表按该身份过滤，客服 Agent 的订单可见性也遵循同一规则。</p>
+    <table class="table"><thead><tr><th>用户 ID</th><th>昵称</th><th>脱敏手机号</th><th>角色</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table>
+  </section>
+
+  <section class="panel" id="panel-audit">
+    <p class="hint">管理端与 Agent 写操作共用一本审计账，可逐条核对谁在什么时候改了什么。</p>
+    <div class="grid">
+      <div class="card"><h3>HITL 待确认 / 历史提案</h3><div id="proposalList"></div></div>
+      <div class="card"><h3>人工工单</h3><div id="ticketList"></div></div>
+    </div>
+    <h3 style="margin:24px 0 10px">审计日志（最近 50 条）</h3>
+    <table class="table"><thead><tr><th>#</th><th>动作</th><th>内容</th><th>时间</th></tr></thead><tbody id="auditBody"></tbody></table>
+  </section>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+let DATA = null;
+let currentUser = new URLSearchParams(location.search).get('user_id') || 'u_demo';
+
+function yuan(c){ return '¥' + (Number(c || 0) / 100).toFixed(2); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function banner(msg, err=false){ const b=$('#banner'); b.textContent=msg; b.className='banner'+(err?' err':''); b.style.display='block'; }
+function verify(question){
+  try{ localStorage.setItem('adaptive_rag_verify_question', question); }catch(e){}
+  location.href = '/?verify=' + encodeURIComponent(question);
+}
+async function api(path, body){
+  const res = await fetch('/api/v1' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: {'Content-Type':'application/json'},
+    body: body ? JSON.stringify({...body, user_id: currentUser}) : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok) throw new Error(data.message || data.detail || '请求失败');
+  return data;
+}
+async function load(){
+  try{
+    DATA = await api('/admin/console-data?user_id=' + encodeURIComponent(currentUser));
+    render();
+    banner('已加载 ' + DATA.orders.length + ' 笔订单、' + DATA.products.length + ' 个 SKU（当前身份 ' + currentUser + '）');
+  }catch(e){ banner('加载失败：' + e.message, true); }
+}
+function render(){
+  const sel = $('#userSelect');
+  sel.innerHTML = DATA.users.map(u => `<option value="${esc(u.user_id)}" ${u.user_id===currentUser?'selected':''}>${esc(u.display_name)} · ${esc(u.user_id)}</option>`).join('');
+  renderOrders(); renderAftersale(); renderProducts(); renderUsers(); renderAudit();
+}
+function renderOrders(){
+  const trans = DATA.transitions.orders;
+  const root = $('#orderGrid');
+  if(!DATA.orders.length){ root.innerHTML='<div class="empty">当前身份下暂无订单</div>'; return; }
+  root.innerHTML = DATA.orders.map(o => {
+    const next = trans[o.status] || [];
+    const buttons = next.map(s => `<button class="btn sm" data-act="order-status" data-id="${esc(o.order_id)}" data-to="${s}">改为 ${esc(DATA.status_labels.orders[s]||s)}</button>`).join('');
+    const items = o.items.map(i => `${esc(i.name)} ×${i.quantity}${i.customized?'（定制）':''}`).join('、');
+    return `<div class="card">
+      <h3><span class="id">${esc(o.order_id)}</span><span class="tag ${o.status==='cancelled'||o.status==='refunded'?'stop':''}">${esc(o.status_label)}</span></h3>
+      <div class="meta"><span>金额 <b>${yuan(o.total_cents)}</b></span><span>收货 <b>${esc(o.receiver_city||'-')}</b></span><span>运单 <b>${esc(o.tracking_no||'-')}</b></span></div>
+      <div class="items">${items || '无商品明细'}</div>
+      <div class="acts">
+        ${buttons}
+        <button class="btn sm" data-act="create-refund" data-id="${esc(o.order_id)}">登记退款单</button>
+        <button class="btn sm" data-act="verify-order" data-q="${esc(o.order_id+' 什么状态')}">回对话验证</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function renderAftersale(){
+  const refunds = DATA.refunds.map(r => `<div class="card">
+    <h3><span class="id">${esc(r.refund_id)}</span><span class="tag ${r.stage==='paid_out'?'':'wait'}">${esc(r.stage_label)}</span></h3>
+    <div class="meta"><span>订单 <b>${esc(r.order_id)}</b></span><span>金额 <b>${yuan(r.amount_cents)}</b></span><span>渠道 <b>${esc(r.arrival_channel)}</b></span></div>
+    <div class="items">预计：${esc(r.expected_arrival)} · 原因：${esc(r.reason)}</div>
+    <div class="acts">
+      ${DATA.transitions.refunds.filter(s => s !== r.stage).map(s => `<button class="btn sm" data-act="refund-stage" data-id="${esc(r.refund_id)}" data-to="${s}">推进至 ${esc(DATA.status_labels.refunds[s]||s)}</button>`).join('')}
+      <button class="btn sm" data-act="verify-refund" data-q="${esc(r.order_id+' 退款到哪了')}">回对话验证</button>
+    </div>
+  </div>`).join('');
+  const returns = DATA.returns.map(r => `<div class="card">
+    <h3><span class="id">${esc(r.return_id)}</span><span class="tag wait">${esc(r.status_label)}</span></h3>
+    <div class="meta"><span>订单 <b>${esc(r.order_id)}</b></span><span>寄回单号 <b>${esc(r.logistics_no||'-')}</b></span></div>
+    <div class="items">原因：${esc(r.reason)}</div>
+    <div class="acts">${DATA.transitions.returns.filter(s => s !== r.status).map(s => `<button class="btn sm" data-act="return-stage" data-id="${esc(r.return_id)}" data-to="${s}">推进至 ${esc(DATA.status_labels.returns[s]||s)}</button>`).join('')}</div>
+  </div>`).join('');
+  $('#aftersaleGrid').innerHTML = (refunds + returns) || '<div class="empty">当前身份暂无退款单或退货单，可在订单卡片上登记</div>';
+}
+function renderProducts(){
+  $('#productBody').innerHTML = DATA.products.map(p => `<tr>
+    <td class="mono">${esc(p.sku)}</td><td><b>${esc(p.name)}</b><div class="mono">${esc(p.description)}</div></td>
+    <td>${esc(p.category)}</td><td>${yuan(p.price_cents)}</td>
+    <td class="row-inline"><input type="number" min="0" value="${p.inventory}" data-stock="${esc(p.sku)}"><button class="btn sm" data-act="save-stock" data-id="${esc(p.sku)}">保存</button></td>
+    <td><span class="tag ${p.status==='off_shelf'?'stop':''}">${p.status==='off_shelf'?'已下架':'在售'}</span></td>
+    <td><button class="btn sm" data-act="toggle-product" data-id="${esc(p.sku)}" data-to="${p.status==='off_shelf'?'on_shelf':'off_shelf'}">${p.status==='off_shelf'?'上架':'下架'}</button>
+        <button class="btn sm" data-act="verify-product" data-q="${esc(p.name+' 有货吗')}">回对话</button></td>
+  </tr>`).join('');
+}
+function renderUsers(){
+  $('#userBody').innerHTML = DATA.users.map(u => `<tr>
+    <td class="mono">${esc(u.user_id)}</td><td>${esc(u.display_name)}</td><td>${esc(u.phone_masked)}</td><td>${esc(u.role)}</td>
+    <td><button class="btn sm" data-act="switch-user" data-id="${esc(u.user_id)}">切换到此身份</button></td>
+  </tr>`).join('');
+}
+function renderAudit(){
+  const items = (rows, field) => rows.length ? rows.map(r => `<div class="items">${esc(r[field])} · <span class="mono">${esc(r.created_at||'')}</span></div>`).join('') : '<div class="empty">暂无记录</div>';
+  $('#proposalList').innerHTML = items(DATA.proposals, 'tool_name');
+  $('#ticketList').innerHTML = items(DATA.tickets, 'reason');
+  $('#auditBody').innerHTML = DATA.audit_logs.map(a => `<tr><td>${a.id}</td><td>${esc(a.action)}</td><td class="mono">${esc(a.payload)}</td><td class="mono">${esc(a.created_at)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">暂无审计</td></tr>';
+}
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-act]');
+  if(!btn) return;
+  const act = btn.dataset.act, id = btn.dataset.id, to = btn.dataset.to;
+  try{
+    if(act==='verify-order'||act==='verify-refund'||act==='verify-product'){ verify(btn.dataset.q); return; }
+    if(act==='switch-user'){ currentUser = id; await load(); return; }
+    if(act==='order-status') await api(`/admin/orders/${id}/status`, {status:to});
+    if(act==='create-refund') await api(`/admin/orders/${id}/refunds`, {reason:'管理台登记退款'});
+    if(act==='refund-stage') await api(`/admin/refunds/${id}/stage`, {stage:to});
+    if(act==='return-stage') await api(`/admin/returns/${id}/stage`, {stage:to});
+    if(act==='save-stock'){
+      const val = Number(document.querySelector(`[data-stock="${id}"]`).value);
+      await api(`/admin/products/${id}`, {inventory:val});
+    }
+    if(act==='toggle-product') await api(`/admin/products/${id}`, {status:to});
+    await load();
+  }catch(e){ banner('操作失败：' + e.message, true); }
+});
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+  document.querySelectorAll('.panel').forEach(x => x.classList.remove('on'));
+  t.classList.add('on'); $('#panel-' + t.dataset.tab).classList.add('on');
+}));
+$('#userSelect').addEventListener('change', (e) => { currentUser = e.target.value; load(); });
+$('#refreshBtn').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>

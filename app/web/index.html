@@ -218,6 +218,7 @@
   <div class="brand"><b>Adaptive-RAG 智能客服</b><span>多智能体 · 自适应检索 · 电商售后演示</span></div>
   <div class="status"><span class="dot" id="dot"></span><span id="statusText">连接中…</span></div>
   <div class="hdr-actions">
+    <a class="trace-toggle" href="/admin-console" style="text-decoration:none">业务管理台</a>
     <button class="tkt-toggle" id="tktToggle">人工队列<span class="tkt-badge" id="tktCount">0</span></button>
     <button class="trace-toggle on" id="traceToggle">◧ 执行轨迹</button>
   </div>
@@ -676,6 +677,13 @@ setupResizer($('#resizerDoc'), $('#docPanel'), '--doc-w', WKEY.doc, 260, 640, tr
 health(); setInterval(health,15000);
 loadSessions();
 if(sessionId){ openSession(sessionId); }
+const verifyQ = new URLSearchParams(location.search).get('verify') || localStorage.getItem('adaptive_rag_verify_question');
+if(verifyQ){
+  try{ localStorage.removeItem('adaptive_rag_verify_question'); }catch(e){}
+  history.replaceState(null,'','/');
+  input.value = verifyQ;
+  setTimeout(()=>ask(verifyQ), 300);
+}
 </script>
 </body>
 </html>

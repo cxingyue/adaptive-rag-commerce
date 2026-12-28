@@ -295,8 +295,16 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
         plan.steps = [s for s in plan.steps if s.tool_name not in WRITE_RISKS]
         plan.rationale = f"{plan.rationale};user_declined_confirmation"
         planning_source = "confirm_declined"
+    negation_clarification = bool(
+        re.search(
+            r"(不是(要|想).{0,4}(申请|提交|取消|退|再)|不想.{0,4}(申请|提交|取消|退)|别再|"
+            r"不要(再)?(申请|提交|取消|退)|我只是想|只是想(查|问|看|了解|确认))",
+            query,
+        )
+    )
     if (
         not state.get("declined_action")
+        and not negation_clarification
         and intent is not None
         and intent.label.value == "cancel_order"
         and "cancel_order" in planner._registry.names()
@@ -343,23 +351,28 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
         # A confirmation request with no prior turn and no pending action has
         # nothing to confirm; never invent a write proposal from it.
         plan.steps = [s for s in plan.steps if s.tool_name not in WRITE_RISKS]
-    if (
-        "get_refund_status" in planner._registry.names()
-        and re.search(r"退款(进度|到哪|单|记录|状态)|退到哪|退款到哪", query)
-        and not any(s.tool_name == "get_refund_status" for s in plan.steps)
+    if negation_clarification:
+        plan.steps = [s for s in plan.steps if s.tool_name not in WRITE_RISKS]
+        plan.rationale = f"{plan.rationale};negation_read_only"
+    if "get_refund_status" in planner._registry.names() and re.search(
+        r"退款(进度|到哪|单|记录|状态|到账|到哪一步)|退到哪|退款到哪|到账了吗", query
     ):
         order_match = _ORDER_RE.search(query) or (
             _ORDER_RE.search(ctx.get("last_user_query") or "") if ctx.get("coreferential") else None
         )
         if order_match:
-            plan.steps.append(
-                PlanStep(
-                    step_id=len(plan.steps) + 1,
-                    goal="查询退款单进度",
-                    tool_name="get_refund_status",
-                    arguments={"order_id": order_match.group(0).upper()},
+            existing = next((s for s in plan.steps if s.tool_name == "get_refund_status"), None)
+            if existing is not None:
+                existing.arguments = {"order_id": order_match.group(0).upper()}
+            else:
+                plan.steps.append(
+                    PlanStep(
+                        step_id=len(plan.steps) + 1,
+                        goal="查询退款单进度",
+                        tool_name="get_refund_status",
+                        arguments={"order_id": order_match.group(0).upper()},
+                    )
                 )
-            )
             plan.rationale = f"{plan.rationale};refund_status_contract"
             planning_source = "refund_status_contract"
     # Validate every write step (not just the first one that becomes pending),

@@ -12,6 +12,7 @@ from app.agents.state import AgentState
 from app.core.enums import RetrievalStrategy
 from app.core.exceptions import LLMOutputError, LLMProviderError
 from app.core.streaming import get_token_sink
+from app.domain.views import render_fallback_answer
 from app.prompts.answer import ANSWER_SYSTEM, ANSWER_USER
 from app.providers.base import LLMProvider, LLMResponse
 from app.providers.json_parser import parse_model
@@ -122,12 +123,12 @@ async def generate_node(state: AgentState, llm: LLMProvider) -> dict:
             # is always a complete sentence from the evidence.
             if _looks_truncated(payload.answer):
                 payload = AnswerPayload(
-                    answer=_extractive_fallback(state["user_query"], evidence, tool_text),
+                    answer=_extractive_fallback(state["user_query"], evidence, tool_text, tools),
                     citation_chunk_ids=[c.chunk_id for c in chunks[:3]],
                 )
     except (LLMProviderError, LLMOutputError):
         payload = AnswerPayload(
-            answer=_extractive_fallback(state["user_query"], evidence, tool_text),
+            answer=_extractive_fallback(state["user_query"], evidence, tool_text, tools),
             citation_chunk_ids=[c.chunk_id for c in chunks[:3]],
         )
         usage = TokenUsage()
@@ -354,13 +355,8 @@ def _tool_fact_summary(tool_text: str) -> str:
     return "；".join(facts[:18])
 
 
-def _extractive_fallback(query: str, evidence: str, tool_text: str) -> str:
-    if evidence and evidence != "(无检索结果)":
-        snippet = evidence.split("\n", 2)[-1][:240]
-        return f"根据资料：{snippet}\n如需更精确答复，请补充订单号。"
-    if tool_text and tool_text != "(无)":
-        summary = _tool_fact_summary(tool_text)
-        if summary:
-            return f"系统返回数据：{summary}。" "以上为原始查询结果，如需解释或进一步处理请转人工。"
-        return "已查询到系统数据，但目前无法生成文字说明，请稍后重试或转人工。"
-    return "暂时无法基于现有信息给出可靠答复，请补充订单号或转人工。"
+def _extractive_fallback(
+    query: str, evidence: str, tool_text: str, tools: list | None = None
+) -> str:
+    """Deterministic, human-readable answer when the LLM is unavailable."""
+    return render_fallback_answer(query, evidence, tool_text, tools)

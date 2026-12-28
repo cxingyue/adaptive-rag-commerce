@@ -7,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.core.enums import OrderStatus
 from app.core.exceptions import DatabaseError, InvalidRequestError
 from app.core.ids import new_id
+from app.domain.order_policy import assert_order_transition
 from app.repositories.models import AuditLogRow, OrderRow, ProductRow, RefundRow, ReturnRow
 from app.schemas.order import Order, OrderItem, Product
 from app.services.catalog import product_display
@@ -61,6 +62,7 @@ class OrderRepository:
         order = await self._session.get(OrderRow, order_id)
         if order is None:
             return
+        assert_order_transition(order.status, status.value)
         order.status = status.value
 
     async def create_refund(
@@ -161,6 +163,7 @@ class OrderRepository:
     async def search_products(self, query: str, *, limit: int = 5) -> list[Product]:
         """Rank catalog items by keyword coverage, synonyms and field weights."""
         rows = (await self._session.execute(select(ProductRow))).scalars().all()
+        rows = [row for row in rows if (row.status or "on_shelf") == "on_shelf"]
         keywords = extract_product_keywords(query)
         if not keywords:
             return []

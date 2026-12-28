@@ -42,29 +42,48 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
 async def init_schema(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
-        await connection.run_sync(_ensure_message_columns)
+        await connection.run_sync(_ensure_extra_columns)
 
 
-# Columns added after the messages table first shipped. create_all() only
-# creates missing tables, never alters existing ones, so an old local SQLite
-# file would silently miss them; this additive migration keeps it compatible.
-_MESSAGE_EXTRA_COLUMNS: tuple[tuple[str, str], ...] = (
-    ("citations_json", "TEXT"),
-    ("trace_json", "TEXT"),
-    ("meta_json", "TEXT"),
-)
+# Columns added after tables first shipped. create_all() only creates missing
+# tables, never alters existing ones, so an old local SQLite file would
+# silently miss them; this additive migration keeps it compatible.
+_EXTRA_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
+    "messages": (
+        ("citations_json", "TEXT"),
+        ("trace_json", "TEXT"),
+        ("meta_json", "TEXT"),
+    ),
+    "products": (
+        ("status", "VARCHAR(24) DEFAULT 'on_shelf'"),
+        ("warranty_months", "INTEGER DEFAULT 12"),
+        ("specs", "TEXT DEFAULT ''"),
+    ),
+    "refunds": (
+        ("stage", "VARCHAR(32) DEFAULT 'requested'"),
+        ("arrival_channel", "VARCHAR(32) DEFAULT '原路退回'"),
+        ("expected_arrival", "VARCHAR(64) DEFAULT '审核通过后 1-3 个工作日'"),
+        ("updated_at", "DATETIME"),
+    ),
+    "returns": (
+        ("logistics_no", "VARCHAR(64) DEFAULT ''"),
+        ("updated_at", "DATETIME"),
+    ),
+}
 
 
-def _ensure_message_columns(connection) -> None:
+def _ensure_extra_columns(connection) -> None:
     from sqlalchemy import inspect, text
 
     inspector = inspect(connection)
-    if "messages" not in inspector.get_table_names():
-        return
-    existing = {col["name"] for col in inspector.get_columns("messages")}
-    for name, ddl_type in _MESSAGE_EXTRA_COLUMNS:
-        if name not in existing:
-            connection.execute(text(f"ALTER TABLE messages ADD COLUMN {name} {ddl_type}"))
+    tables = set(inspector.get_table_names())
+    for table, columns in _EXTRA_COLUMNS.items():
+        if table not in tables:
+            continue
+        existing = {col["name"] for col in inspector.get_columns(table)}
+        for name, ddl_type in columns:
+            if name not in existing:
+                connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl_type}"))
 
 
 async def session_scope(

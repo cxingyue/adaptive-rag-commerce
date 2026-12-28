@@ -39,7 +39,9 @@ class GetRefundStatusTool(RepositoryBackedTool, Tool):
         "何时不用：尚未申请、用户要新提交退款时用 create_refund_request；查订单是否支付用 get_order。"
         "优先使用本工具当已申请、只查进度；尚未申请不要用本工具代替提交。"
         "参数 order_id：例 ORD1001，不是 refund_id（rf_…）或 user_id。"
-        "返回 refunds[{refund_id, status, amount_cents}]；空列表表示尚无退款单，不要说已经退款成功。"
+        "返回 refunds[{refund_id, status, stage, amount_cents, arrival_channel, expected_arrival}]；"
+        "stage 为审核进度（requested/reviewing/approved/paid_out/rejected），"
+        "空列表表示尚无退款单，不要说已经退款成功。"
     )
     risk = ToolRisk.READ
     input_model = OrderIdInput
@@ -51,14 +53,18 @@ class GetRefundStatusTool(RepositoryBackedTool, Tool):
             name=self.name,
             success=True,
             output={
+                "order_id": parsed.order_id,
                 "refunds": [
                     {
                         "refund_id": row.refund_id,
                         "status": row.status,
+                        "stage": row.stage or row.status,
                         "amount_cents": row.amount_cents,
+                        "arrival_channel": row.arrival_channel or "原路退回",
+                        "expected_arrival": row.expected_arrival or "审核通过后 1-3 个工作日",
                     }
                     for row in refunds
-                ]
+                ],
             },
         )
 

@@ -22,6 +22,7 @@ async def self_correct_answer(
     chunks: list[RetrievedChunk],
     tool_results_text: str,
     first_result: FaithfulnessResult,
+    tools: list | None = None,
 ) -> tuple[str, FaithfulnessResult, bool]:
     """LLM rewrite once, then extractive fallback. Returns (answer, judge, corrected)."""
     evidence = (
@@ -58,7 +59,7 @@ async def self_correct_answer(
             return rewritten, judged, True
     except (LLMProviderError, LLMOutputError):
         pass
-    patched = _extractive_fallback(query, evidence, tool_results_text)
+    patched = _extractive_fallback(query, evidence, tool_results_text, tools)
     judged = await checker.check(
         query=query,
         answer=patched,
@@ -117,6 +118,7 @@ async def faithfulness_node(
         chunks=chunks,
         tool_results_text=tool_text,  # already includes history evidence
         first_result=result,
+        tools=tools,
     )
     extra = {"faithfulness": judged.model_dump(), "self_corrected": corrected}
     return {"final_answer": patched, "extra": extra}
