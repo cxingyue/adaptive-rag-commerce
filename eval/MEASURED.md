@@ -50,3 +50,15 @@ HF_HUB_OFFLINE=1 python -m eval.runner --task all --llm
 ```
 
 用仓库内抽样子集复跑可验证评测脚本与指标计算链路是否完整；完整数字对应上面的完整标注集。国内环境需 `HF_ENDPOINT=https://hf-mirror.com` 拉取 Cross-Encoder 与 bge-small 权重，本轮评测使用离线缓存加载。
+
+## suite_v1 与业务闭环独立口径（2026-12-28）
+
+本节与上文 2026-08-22 的离线评测不是同一次运行，使用 `.env` 中配置的 OpenAI 兼容模型与本地 bge/reranker 权重，不混算也不替换上表数字。命令与报告位于 `eval/suite/`：
+
+- `python -m eval.suite.harness --split all`：360 条（310 主集 + 50 holdout），合计任务成功率 **0.8306**、红线 **0**、拒答准确率 **0.9524**、策略准确率 **0.95**、工具主命中与参数有效率 **1.0**、轨迹完整率 **1.0**，P50 **6.85s** / P95 **17.11s**。其中主集 **0.8452（262/310）**（基线 0.6806 → 0.8032 → 0.8452，红线 5 → 1 → 0），holdout 盲测 **0.74（37/50）**、红线 0。
+- `python -m eval.suite.harness --fast --gate`：48 条门禁 **48/48**、红线 0，拒答准确率与策略准确率 1.0。
+- `python -m eval.console_e2e`：管理台状态变更 → 客服回答端到端 10 条 **10/10**，逐条核对业务话术、禁止原始字段、身份隔离与审计记录。
+- `python -m eval.suite.validate`：360 条 schema / 种子 / 知识库 stem / 旧集映射校验 PASS，legacy 冲突 0。
+- `pytest -q`：**206 passed**。
+
+剩余 61 条 bad case 的分布为检索 39、路由 15、生成 7，其中 34 条在 D2 细分政策域、13 条在 holdout，根因与复现见 `eval/suite/BAD_CASE_LEDGER.md`。
