@@ -9,7 +9,7 @@
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white">
   <img alt="LangGraph" src="https://img.shields.io/badge/LangGraph-0.2-6E4AFF">
   <img alt="Pydantic" src="https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white">
-  <img alt="pytest" src="https://img.shields.io/badge/pytest-206_passed-0A9EDC?logo=pytest&logoColor=white">
+  <img alt="pytest" src="https://img.shields.io/badge/pytest-208_passed-0A9EDC?logo=pytest&logoColor=white">
   <img alt="coverage" src="https://img.shields.io/badge/coverage-73%25-2EA043">
   <img alt="mypy" src="https://img.shields.io/badge/mypy-clean-2A6DB2">
   <img alt="CI" src="https://img.shields.io/badge/CI-GitHub_Actions-2088FF?logo=githubactions&logoColor=white">
@@ -193,9 +193,13 @@ Windows 下也可以直接双击 `启动可视化界面.bat`：它会自动选�
 
 启动核心也支持由外部启动目录复用：`ADAPTIVE_RAG_HOME` 指向本仓、`ADAPTIVE_RAG_PYTHON` 指定解释器、`ADAPTIVE_RAG_MODELS` 指向本地模型权重目录、`ADAPTIVE_RAG_LOCAL_ENV` 提供本地环境变量文件、`ADAPTIVE_RAG_PORT` 指定首选端口、`ADAPTIVE_RAG_LOG` 指定日志路径。这样可以把本机模型与运行配置放在仓外，仓库本身只保留源码与界面。
 
-聊天页右上角可进入 `/admin-console` 业务管理台，按「用户与身份 / 订单与售后 / 商品管理 / 审计与提案」四个视图操作同一套 SQLite 数据。订单状态机、退款阶段、退货阶段与商品上下架由 `app/domain/order_policy.py` 统一约束，管理端与 Agent 写操作都进入 `audit_logs`；管理台每张卡片都带「回对话验证」入口，改完状态直接带同一问题回到客服界面，验证 Agent 是否读到同一份新事实。模型不可用时，回答由 `app/domain/views.py` 按业务实体渲染成完整中文，不再输出原始字段。
+聊天页右上角可进入 `/admin-console` 业务管理台，按「订单管理 / 退款单 / 退货单 / 商品管理 / 用户管理 / 状态与业务规则 / 审计与提案」七个视图对同一套 SQLite 数据做完整增删改查（每个实体均可新建、编辑、删除，订单/退款单/退货单还可按状态机推进阶段）。默认展示全部身份，右上角可切换身份以核对 Agent 的订单可见性；每张卡片都带「回对话验证」入口，改完状态直接带同一问题回到客服界面，验证 Agent 是否读到同一份新事实。「状态与业务规则」页直接渲染后端 `app/domain/order_policy.py` 的契约，说清 8 个订单状态、5 个退款单阶段、7 个退货单阶段与各自可流转目标。管理端与 Agent 写操作共用同一套状态机并进入 `audit_logs`；模型不可用时，回答由 `app/domain/views.py` 按业务实体渲染成完整中文，不再输出原始字段。
 
-仓库预置了 10 个 SKU 商品与 5 笔订单用于演示商品卡、归属隔离、工具调用与人工确认流程：
+订单状态共 8 个：`created 待支付`、`paid 已支付待发货`、`shipped 已发货`、`delivered 已签收`、`refunding 售后处理中`、`refunded 已退款`、`cancelled 已取消`、`completed 已完成`。只有 `created / paid` 可取消，`shipped / delivered` 之后只能走售后；`refunded / cancelled / completed` 为终态。
+
+退款单与退货单分工明确：**退款单（5 态：`requested / reviewing / approved / paid_out / rejected`）只退钱、不寄回商品**，出款后联动订单变为 `refunded`；**退货单（7 态：`requested / reviewing / approved / shipped / received / completed / rejected`）先把商品寄回，仓库验收合格后才触发关联退款单出款**，两单通过 `refund_id` 关联，退货单推进到 `completed` 时自动把关联退款单置为 `paid_out` 并联动订单 `refunded`。任一方被驳回且订单无其他在途售后时，订单恢复为 `delivered`。
+
+种子数据预置 4 位用户、24 个 SKU、14 笔订单（覆盖全部 8 个状态）、5 张退款单与 3 张退货单，用于演示商品卡、归属隔离、工具调用、售后联动与人工确认流程：
 
 | 订单号 | 归属 | 状态 | 商品 |
 |---|---|---|---|
@@ -248,7 +252,7 @@ suite_v1 独立口径的实测记录（使用 `.env` 中配置的 OpenAI 兼容�
 
 有几个口径容易被误读，这里主动说明。评测表里的 39 篇是本次标注的金标语料子集，`knowledge/` 目录当前含 280 篇演示文档，评测子集是其中一部分，两者不是同一个数字；意图的 98.2% 含一层规则覆盖，不是纯 LLM 分类器的成绩；检索增益来自 bge 向量召回、RRF 融合与 Cross-Encoder 精排的叠加，本仓库不单独宣称 RRF 必然优于单路；分层集按单跳、多跳、跨条款、无答案四类统计，拒答率 93% 对应其中的无答案子集，而不是全量；幻觉评测使用同模型裁判，结论偏乐观；并发延迟是 50 并发下的 P95，与离线单请求的端到端耗时不是同一指标；回归测试那一行是 2026-10-10 单独复测的，与上面的评测指标不是同一次运行，当天下午补了 `eval` 指标与检索核心路径的单测后由 75 增至 154。
 
-运行配置说明：`app/config/settings.py` 默认生成模型为 `deepseek-flash`，可通过 `.env` 中的 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` 切换到任意 OpenAI 兼容接口（`.env` 不入仓）；上表实测数字来自 2026-08-22 使用 `deepseek-chat` 的那次离线评测，两者不是同一次运行；回归测试已于本轮更新至 206 passed（新增商品卡、身份绑定、人工工单与订单/商品主链路确定性回归集，章节标题字段加权索引、统一评测集完整性、裁判与多轮上下文继承、证据门槛与写操作安全修复单测，以及业务视图渲染、共享状态机、否定式澄清与管理台端到端接口单测），未改动任何上表评测口径。
+运行配置说明：`app/config/settings.py` 默认生成模型为 `deepseek-flash`，可通过 `.env` 中的 `DEEPSEEK_BASE_URL` / `DEEPSEEK_API_KEY` / `DEEPSEEK_MODEL` 切换到任意 OpenAI 兼容接口（`.env` 不入仓）；上表实测数字来自 2026-08-22 使用 `deepseek-chat` 的那次离线评测，两者不是同一次运行；回归测试已于本轮更新至 208 passed（新增商品卡、身份绑定、人工工单与订单/商品主链路确定性回归集，章节标题字段加权索引、统一评测集完整性、裁判与多轮上下文继承、证据门槛与写操作安全修复单测，以及业务视图渲染、共享状态机、否定式澄清、管理台端到端接口与五实体全 CRUD 联动单测），未改动任何上表评测口径。
 
 复现命令：
 

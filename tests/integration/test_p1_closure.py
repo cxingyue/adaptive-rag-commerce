@@ -57,9 +57,10 @@ async def test_product_cards_extracted_from_tool_results(session_factory) -> Non
             {"query": "耳机"}, ToolContext(user_id="u_demo", session_id="s", trace_id="t")
         )
         cards = _extract_product_cards([result])
-        assert len(cards) == 1
+        assert len(cards) >= 1
         assert cards[0].sku == "SKU-HEADSET"
         assert cards[0].product_url == "/products/SKU-HEADSET"
+        assert "SKU-EARBUDS" in {c.sku for c in cards}
 
 
 @pytest.mark.asyncio

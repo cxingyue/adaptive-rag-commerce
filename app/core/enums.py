@@ -59,6 +59,7 @@ class OrderStatus(str, Enum):
     CANCELLED = "cancelled"
     REFUNDING = "refunding"
     REFUNDED = "refunded"
+    COMPLETED = "completed"
 
 
 class ToolRisk(str, Enum):

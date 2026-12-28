@@ -10,35 +10,15 @@ from __future__ import annotations
 import json
 from typing import Any
 
-ORDER_STATUS_ZH: dict[str, str] = {
-    "created": "待支付",
-    "paid": "已支付待发货",
-    "shipped": "已发货",
-    "delivered": "已签收",
-    "cancelled": "已取消",
-    "refunding": "退款中",
-    "refunded": "已退款",
-    "completed": "已完成",
-}
+from app.domain.order_policy import (
+    ORDER_STATUS_INFO,
+    REFUND_STATUS_INFO,
+    RETURN_STATUS_INFO,
+)
 
-REFUND_STATUS_ZH: dict[str, str] = {
-    "requested": "已提交申请，待审核",
-    "reviewing": "审核中",
-    "approved": "审核通过，待出款",
-    "paid_out": "已退回",
-    "refunded": "已退回",
-    "rejected": "审核未通过",
-}
-
-RETURN_STATUS_ZH: dict[str, str] = {
-    "requested": "已提交申请，待审核",
-    "reviewing": "审核中",
-    "approved": "审核通过，待寄回",
-    "shipped": "寄回在途",
-    "received": "已收到寄回商品",
-    "completed": "售后已完成",
-    "rejected": "审核未通过",
-}
+ORDER_STATUS_ZH: dict[str, str] = {key: info["label"] for key, info in ORDER_STATUS_INFO.items()}
+REFUND_STATUS_ZH: dict[str, str] = {key: info["label"] for key, info in REFUND_STATUS_INFO.items()}
+RETURN_STATUS_ZH: dict[str, str] = {key: info["label"] for key, info in RETURN_STATUS_INFO.items()}
 
 SHIPMENT_STATUS_ZH: dict[str, str] = {
     "warehouse": "仓库已处理",

@@ -10,6 +10,8 @@ from app.agents.nodes.intent_overlay import high_precision_intent
 from app.core.enums import IntentLabel
 from app.core.exceptions import InvalidRequestError
 from app.domain.order_policy import (
+    assert_can_create_refund,
+    assert_can_create_return,
     assert_order_transition,
     assert_refund_transition,
     assert_return_transition,
@@ -77,12 +79,31 @@ def test_shared_state_machines_reject_illegal_jumps() -> None:
     assert_order_transition("paid", "cancelled")
     assert_refund_transition("requested", "reviewing")
     assert_return_transition("approved", "shipped")
+    assert_can_create_refund("delivered")
+    assert_can_create_return("shipped")
     with pytest.raises(InvalidRequestError):
         assert_order_transition("shipped", "cancelled")
     with pytest.raises(InvalidRequestError):
         assert_refund_transition("paid_out", "reviewing")
     with pytest.raises(InvalidRequestError):
         assert_return_transition("completed", "approved")
+    with pytest.raises(InvalidRequestError):
+        assert_can_create_refund("cancelled")
+    with pytest.raises(InvalidRequestError):
+        assert_can_create_return("paid")
+
+
+def test_admin_status_guide_contract() -> None:
+    with TestClient(create_app()) as client:
+        guide = client.get("/api/v1/admin/status-guide").json()
+        assert len(guide["orders"]) == 8
+        assert len(guide["refunds"]) == 5
+        assert len(guide["returns"]) == 7
+        assert guide["order_transitions"]["created"] == ["cancelled", "paid"]
+        assert guide["order_transitions"]["refunded"] == []
+        assert "refund_id" in " ".join(guide["rules"])
+        assert guide["product_statuses"] == {"on_shelf": "在售", "off_shelf": "已下架"}
+        assert "只退钱" in guide["rules"][1] and "寄回" in guide["rules"][2]
 
 
 def test_admin_console_api_end_to_end() -> None:
@@ -90,16 +111,20 @@ def test_admin_console_api_end_to_end() -> None:
     with TestClient(app) as client:
         page = client.get("/admin-console")
         assert page.status_code == 200 and "Adaptive-RAG 业务管理台" in page.text
+        assert "状态与业务规则" in page.text and "新建退货单" in page.text
 
         data = client.get("/api/v1/admin/console-data", params={"user_id": "u_demo"}).json()
-        assert len(data["users"]) >= 2
-        assert len(data["orders"]) == 4
-        assert len(data["products"]) == 10
-        assert "orders" in data["transitions"]
+        assert len(data["users"]) >= 4
+        assert len(data["orders"]) == 7
+        assert len(data["products"]) == 24
+        assert len(data["refunds"]) >= 1
+        assert "order_transitions" in data["guide"]
+        all_data = client.get("/api/v1/admin/console-data").json()
+        assert len(all_data["orders"]) == 14 and len(all_data["returns"]) >= 3
 
-        # Identity isolation: u_other sees only ORD10004.
+        # Identity isolation: u_other only sees ORD10004 and ORD10008.
         other = client.get("/api/v1/admin/console-data", params={"user_id": "u_other"}).json()
-        assert [o["order_id"] for o in other["orders"]] == ["ORD10004"]
+        assert set(o["order_id"] for o in other["orders"]) == {"ORD10004", "ORD10008"}
 
         # Illegal transition (shipped -> cancelled) is rejected by the shared policy.
         bad = client.post(
@@ -125,6 +150,7 @@ def test_admin_console_api_end_to_end() -> None:
             r["refund_id"] == refund_id and r["stage"] == "reviewing" for r in data2["refunds"]
         )
         assert any(a["action"] == "admin_refund_stage" for a in data2["audit_logs"])
+        assert client.delete(f"/api/v1/admin/refunds/{refund_id}").status_code == 200
 
         # Product inventory update is persisted and audited.
         prod = client.post(
@@ -135,3 +161,182 @@ def test_admin_console_api_end_to_end() -> None:
         data3 = client.get("/api/v1/admin/console-data", params={"user_id": "u_demo"}).json()
         headset = next(p for p in data3["products"] if p["sku"] == "SKU-HEADSET")
         assert headset["inventory"] == 7
+
+
+def test_admin_full_crud_and_aftersale_linkage() -> None:
+    """Every entity supports create/read/update/delete with shared state linkage."""
+    with TestClient(create_app()) as client:
+        uid, sku, oid = "u_crud_test", "SKU-CRUD-TEST", "ORD-CRUD-TEST"
+        # Clean leftovers from an interrupted run.
+        for path in (
+            f"/api/v1/admin/orders/{oid}",
+            f"/api/v1/admin/products/{sku}",
+            f"/api/v1/admin/users/{uid}",
+        ):
+            client.delete(path)
+
+        assert (
+            client.post(
+                "/api/v1/admin/users", json={"user_id": uid, "display_name": "CRUD 测试用户"}
+            ).status_code
+            == 201
+        )
+        assert (
+            client.put(
+                f"/api/v1/admin/users/{uid}", json={"display_name": "CRUD 已改", "role": "vip"}
+            ).status_code
+            == 200
+        )
+        users = client.get("/api/v1/admin/console-data").json()["users"]
+        assert next(u for u in users if u["user_id"] == uid)["display_name"] == "CRUD 已改"
+
+        assert (
+            client.post(
+                "/api/v1/admin/products",
+                json={
+                    "sku": sku,
+                    "name": "CRUD 测试商品",
+                    "category": "数码",
+                    "price_cents": 10000,
+                    "inventory": 5,
+                    "warranty_months": 24,
+                },
+            ).status_code
+            == 201
+        )
+        assert (
+            client.put(
+                f"/api/v1/admin/products/{sku}", json={"price_cents": 12000, "status": "off_shelf"}
+            ).status_code
+            == 200
+        )
+        products = client.get("/api/v1/admin/console-data").json()["products"]
+        prod = next(p for p in products if p["sku"] == sku)
+        assert (
+            prod["price_cents"] == 12000
+            and prod["status"] == "off_shelf"
+            and prod["warranty_months"] == 24
+        )
+
+        assert (
+            client.post(
+                "/api/v1/admin/orders",
+                json={
+                    "order_id": oid,
+                    "user_id": uid,
+                    "status": "paid",
+                    "items": [{"sku": sku, "quantity": 2}],
+                    "receiver_city": "上海",
+                },
+            ).status_code
+            == 201
+        )
+        assert (
+            client.put(
+                f"/api/v1/admin/orders/{oid}", json={"tracking_no": "SF0001", "status": "shipped"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/api/v1/admin/orders/{oid}/status", json={"status": "delivered"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/api/v1/admin/orders/{oid}/status", json={"status": "cancelled"}
+            ).status_code
+            == 400
+        )
+
+        refund_id = client.post(
+            "/api/v1/admin/refunds",
+            json={"order_id": oid, "amount_cents": 24000, "reason": "仅退款测试"},
+        ).json()["refund_id"]
+        assert (
+            client.put(
+                f"/api/v1/admin/refunds/{refund_id}", json={"reason": "仅退款已改"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/api/v1/admin/refunds/{refund_id}/stage", json={"stage": "reviewing"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/api/v1/admin/refunds/{refund_id}/stage", json={"stage": "approved"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/api/v1/admin/refunds/{refund_id}/stage", json={"stage": "paid_out"}
+            ).status_code
+            == 200
+        )
+
+        # After refund paid out, create a return ticket linked to the refund and verify stage progression.
+        order_now = next(
+            o
+            for o in client.get("/api/v1/admin/console-data").json()["orders"]
+            if o["order_id"] == oid
+        )
+        assert order_now["status"] == "refunded"
+
+        # Independent return linkage on another fresh order.
+        oid2 = "ORD-CRUD-TEST2"
+        client.delete(f"/api/v1/admin/orders/{oid2}")
+        assert (
+            client.post(
+                "/api/v1/admin/orders",
+                json={
+                    "order_id": oid2,
+                    "user_id": uid,
+                    "status": "delivered",
+                    "items": [{"sku": sku, "quantity": 1}],
+                },
+            ).status_code
+            == 201
+        )
+        rf2 = client.post(
+            "/api/v1/admin/refunds",
+            json={"order_id": oid2, "amount_cents": 12000, "stage": "approved"},
+        ).json()["refund_id"]
+        rt2 = client.post(
+            "/api/v1/admin/returns",
+            json={
+                "order_id": oid2,
+                "refund_id": rf2,
+                "stage": "approved",
+                "logistics_no": "YT0001",
+                "reason": "寄回测试",
+            },
+        ).json()["return_id"]
+        assert (
+            client.put(f"/api/v1/admin/returns/{rt2}", json={"logistics_no": "YT0002"}).status_code
+            == 200
+        )
+        for stage in ("shipped", "received", "completed"):
+            assert (
+                client.post(f"/api/v1/admin/returns/{rt2}/stage", json={"stage": stage}).status_code
+                == 200
+            )
+        after = client.get("/api/v1/admin/console-data").json()
+        assert next(o for o in after["orders"] if o["order_id"] == oid2)["status"] == "refunded"
+        assert next(r for r in after["refunds"] if r["refund_id"] == rf2)["stage"] == "paid_out"
+        assert next(r for r in after["returns"] if r["return_id"] == rt2)["status"] == "completed"
+        assert any(a["action"] == "admin_return_stage" for a in after["audit_logs"])
+
+        # Delete cascade and referential guards.
+        assert client.delete(f"/api/v1/admin/users/{uid}").status_code == 400  # still owns orders
+        assert client.delete(f"/api/v1/admin/returns/{rt2}").status_code == 200
+        assert client.delete(f"/api/v1/admin/refunds/{rf2}").status_code == 200
+        assert client.delete(f"/api/v1/admin/refunds/{refund_id}").status_code == 200
+        assert client.delete(f"/api/v1/admin/orders/{oid}").status_code == 200
+        assert client.delete(f"/api/v1/admin/orders/{oid2}").status_code == 200
+        assert client.delete(f"/api/v1/admin/users/{uid}").status_code == 200
+        assert client.delete(f"/api/v1/admin/products/{sku}").status_code == 200

@@ -1,5 +1,6 @@
 """Application factory: lifespan wiring and FastAPI app creation."""
 
+import html
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -65,12 +66,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     prefix = resolved.api_v1_prefix
 
     @app.get("/products/{sku}.svg", include_in_schema=False)
-    async def product_image(sku: str) -> FileResponse:
-        """Local vector illustration for a catalog SKU."""
+    async def product_image(sku: str) -> Response:
+        """Local vector illustration for a catalog SKU, with a generic fallback."""
         image = Path(__file__).parent / "web" / "products" / f"{sku}.svg"
-        if not image.is_file():
-            raise StarletteHTTPException(status_code=404, detail="product image not found")
-        return FileResponse(image, media_type="image/svg+xml")
+        if image.is_file():
+            return FileResponse(image, media_type="image/svg+xml")
+        label = html.escape(sku.replace("SKU-", "")[:14])
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'
+            '<rect width="120" height="120" rx="18" fill="#edf4f1"/>'
+            '<circle cx="60" cy="52" r="28" fill="#8fb3a7"/>'
+            '<rect x="34" y="82" width="52" height="8" rx="4" fill="#2f6b5e"/>'
+            f'<text x="60" y="108" text-anchor="middle" font-size="11" fill="#2b332f" '
+            f'font-family="sans-serif">{label}</text></svg>'
+        )
+        return Response(svg, media_type="image/svg+xml")
 
     app.include_router(health.router, prefix=prefix)
     app.include_router(chat.router, prefix=prefix)

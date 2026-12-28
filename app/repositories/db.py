@@ -67,6 +67,7 @@ _EXTRA_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     "returns": (
         ("logistics_no", "VARCHAR(64) DEFAULT ''"),
+        ("refund_id", "VARCHAR(32) DEFAULT ''"),
         ("updated_at", "DATETIME"),
     ),
 }

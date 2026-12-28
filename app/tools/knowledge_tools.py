@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from app.core.enums import ToolRisk
 from app.core.request_scope import get_db_session
 from app.repositories.handoff_repository import HandoffTicketRepository
+from app.repositories.models import ProductRow
 from app.retrieval.hybrid import HybridRetriever
 from app.schemas.agent import ToolResult
 from app.tools.base import Tool, ToolContext
@@ -104,13 +105,22 @@ class GetWarrantyTool(Tool):
     input_model = WarrantyInput
 
     async def execute(self, parsed: WarrantyInput, context: ToolContext) -> ToolResult:
+        try:
+            db = get_db_session()
+        except RuntimeError:
+            db = None
+        product = await db.get(ProductRow, parsed.sku) if db is not None else None
+        warranty_months = product.warranty_months if product and product.warranty_months else 12
+        note = "人为损坏不在保，电子凭证见订单详情"
+        if product and product.specs:
+            note = f"{note}；规格：{product.specs[:80]}"
         return ToolResult(
             name=self.name,
             success=True,
             output={
                 "sku": parsed.sku,
-                "warranty_months": 12,
-                "note": "人为损坏不在保，电子凭证见订单详情",
+                "warranty_months": warranty_months,
+                "note": note,
             },
         )
 
