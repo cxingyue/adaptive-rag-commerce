@@ -232,20 +232,41 @@ function fillSelect(id, options, allLabel){
   const el = $(id);
   el.innerHTML = `<option value="">${esc(allLabel)}</option>` + options.map(([v,t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
 }
+function normalize(data){
+  const legacy = !data.guide;
+  const labels = data.status_labels || {};
+  const transitions = data.transitions || {};
+  const toInfo = (map) => Object.fromEntries(Object.keys(map || {}).map(k => [k, {label: map[k], meaning: map[k]}]));
+  DATA = {
+    ...data,
+    users: data.users || [], orders: data.orders || [], refunds: data.refunds || [],
+    returns: data.returns || [], products: data.products || [], proposals: data.proposals || [],
+    tickets: data.tickets || [], audit_logs: data.audit_logs || [],
+    guide: data.guide || {
+      orders: toInfo(labels.orders), refunds: toInfo(labels.refunds), returns: toInfo(labels.returns),
+      order_transitions: transitions.orders || [], refund_transitions: transitions.refunds || [],
+      return_transitions: transitions.returns || [], product_statuses: {'on_shelf':'在售','off_shelf':'已下架'},
+      rules: ['当前后端为旧版本，请重启服务后使用完整状态规则与全实体增删改查。']
+    }
+  };
+  return legacy;
+}
 function load(){
   return api('/admin/console-data?user_id=' + encodeURIComponent(currentUser)).then(data => {
-    DATA = data;
+    const legacy = normalize(data);
     currentUser = DATA.current_user || currentUser;
+    if(legacy && !currentUser){ currentUser = 'u_demo'; return load(); }
     render();
-    banner(`已加载 ${DATA.users.length} 位用户、${DATA.products.length} 个 SKU、${DATA.orders.length} 笔订单、${DATA.refunds.length} 张退款单、${DATA.returns.length} 张退货单（${currentUser ? '当前身份 ' + currentUser : '全部身份'}）`, '');
-  }).catch(e => banner('加载失败：' + e.message, 'err'));
+    const msg = `已加载 ${DATA.users.length} 位用户、${DATA.products.length} 个 SKU、${DATA.orders.length} 笔订单、${DATA.refunds.length} 张退款单、${DATA.returns.length} 张退货单（${currentUser ? '当前身份 ' + currentUser : '全部身份'}）`;
+    banner(legacy ? msg + '；后端仍是旧版本，请重启服务以启用完整增删改查与状态规则' : msg, legacy ? 'info' : '');
+  }).catch(e => banner('加载失败：' + e.message + '。请确认服务已启动且为最新版本。', 'err'));
 }
 function render(){
   const sel = $('#userSelect');
   sel.innerHTML = `<option value="" ${!currentUser?'selected':''}>全部身份</option>` + DATA.users.map(u => `<option value="${esc(u.user_id)}" ${u.user_id===currentUser?'selected':''}>${esc(u.display_name)} · ${esc(u.user_id)}</option>`).join('');
-  fillSelect('#orderStatusFilter', Object.keys(DATA.guide.orders).map(k => [k, label('orders', k)]), '全部状态');
-  fillSelect('#refundStageFilter', Object.keys(DATA.guide.refunds).map(k => [k, label('refunds', k)]), '全部阶段');
-  fillSelect('#returnStageFilter', Object.keys(DATA.guide.returns).map(k => [k, label('returns', k)]), '全部阶段');
+  fillSelect('#orderStatusFilter', Object.keys(DATA.guide.orders || {}).map(k => [k, label('orders', k)]), '全部状态');
+  fillSelect('#refundStageFilter', Object.keys(DATA.guide.refunds || {}).map(k => [k, label('refunds', k)]), '全部阶段');
+  fillSelect('#returnStageFilter', Object.keys(DATA.guide.returns || {}).map(k => [k, label('returns', k)]), '全部阶段');
   renderOrders(); renderRefunds(); renderReturns(); renderProducts(); renderUsers(); renderRules(); renderAudit();
 }
 function renderOrders(){
