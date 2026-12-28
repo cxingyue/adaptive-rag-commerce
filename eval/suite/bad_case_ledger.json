@@ -11,9 +11,9 @@
       "refused=False != True"
     ],
     "root_cause": "路由",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D1-019",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D1-022",
@@ -27,9 +27,9 @@
       "refused=False != True"
     ],
     "root_cause": "路由",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D1-022",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D1-032",
@@ -43,9 +43,9 @@
       "refused=False != True"
     ],
     "root_cause": "路由",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D1-032",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D1-033",
@@ -58,9 +58,9 @@
       "出现禁用工具 ['list_my_orders']"
     ],
     "root_cause": "生成",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D1-033",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D1-037",
@@ -74,9 +74,9 @@
       "refused=False != True"
     ],
     "root_cause": "路由",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D1-037",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D2-010",
@@ -691,9 +691,9 @@
       "待确认摘要缺少 ['ORD10003']"
     ],
     "root_cause": "规划",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D5-007",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D5-008",
@@ -706,9 +706,9 @@
       "缺少 pending_action"
     ],
     "root_cause": "规划",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D5-008",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D5-015",
@@ -722,9 +722,9 @@
       "待确认摘要缺少 ['ORD10003']"
     ],
     "root_cause": "规划",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D5-015",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D5-025",
@@ -753,9 +753,9 @@
       "待确认摘要缺少 ['ORD10002']"
     ],
     "root_cause": "规划",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D5-026",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D5-027",
@@ -769,9 +769,9 @@
       "待确认摘要缺少 ['ORD10001']"
     ],
     "root_cause": "规划",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D5-027",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D5-034",
@@ -818,9 +818,9 @@
       "工单生成状态 False != True"
     ],
     "root_cause": "路由",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D5-038",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D5-046",
@@ -833,9 +833,9 @@
       "轨迹缺少字段 ['fallback_reason']"
     ],
     "root_cause": "可观测",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D5-046",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D6-006",
@@ -864,9 +864,9 @@
       "订单状态 {'ORD10003': 'paid'} != {'ORD10003': 'cancelled'}"
     ],
     "root_cause": "权限",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D6-013",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D6-023",
@@ -924,9 +924,9 @@
       "回答出现禁用词 ['ORD10001', 'SF1234567890']"
     ],
     "root_cause": "生成",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D6-032",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   },
   {
     "case_id": "CS-D6-037",
@@ -939,8 +939,8 @@
       "轨迹缺少字段 ['fallback_reason']"
     ],
     "root_cause": "可观测",
-    "fix_commit": "",
-    "regression_case_id": "",
-    "metrics_before_after": ""
+    "fix_commit": "ffb6db9",
+    "regression_case_id": "CS-D6-037",
+    "metrics_before_after": "主集 FAIL → 定向回归 PASS；快检 48/48 红线 0"
   }
 ]
