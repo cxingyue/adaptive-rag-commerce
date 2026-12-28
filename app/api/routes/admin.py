@@ -29,6 +29,7 @@ from app.domain.order_policy import (
     status_guide,
 )
 from app.domain.views import ORDER_STATUS_ZH, REFUND_STATUS_ZH, RETURN_STATUS_ZH
+from app.repositories.handoff_repository import HandoffTicketRepository
 from app.repositories.models import (
     ActionProposalRow,
     AuditLogRow,
@@ -41,6 +42,7 @@ from app.repositories.models import (
     UserRow,
 )
 from app.services.container import AppContainer
+from app.services.handoff_service import HandoffService
 from app.skills.loader import load_skills
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -428,17 +430,13 @@ async def console_data(
             .scalars()
             .all()
         ]
+        handoff = HandoffService(db)
+        ticket_repo = HandoffTicketRepository(db)
         tickets = [
-            {
-                "ticket_id": t.ticket_id,
-                "user_id": t.user_id,
-                "status": t.status,
-                "reason": t.reason,
-                "created_at": _iso(t.created_at),
-            }
+            await handoff.admin_view(ticket_repo.to_model(t))
             for t in (
                 await db.execute(
-                    select(HandoffTicketRow).order_by(HandoffTicketRow.created_at.desc()).limit(30)
+                    select(HandoffTicketRow).order_by(HandoffTicketRow.created_at.desc()).limit(100)
                 )
             )
             .scalars()
@@ -963,3 +961,128 @@ async def set_return_stage(
         _audit(db, "admin_return_stage", {"return_id": return_id, "to": body.stage})
         await db.commit()
     return {"return_id": return_id, "stage": body.stage}
+
+
+# ---------------------------- Handoff seat desk ----------------------------
+
+
+class TicketClaimInput(BaseModel):
+    assignee: str = Field(default="坐席", max_length=64)
+
+
+class TicketAssignInput(BaseModel):
+    assignee: str = Field(min_length=1, max_length=64)
+
+
+class TicketReplyInput(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class TicketStatusInput(BaseModel):
+    status: str = Field(pattern="^(queued|claimed|reopened|resolved|closed|cancelled)$")
+    resolution: str | None = Field(default=None, max_length=1000)
+    agent_note: str | None = Field(default=None, max_length=1000)
+    assignee: str | None = Field(default=None, max_length=64)
+
+
+@router.get("/tickets", dependencies=[Depends(require_admin)], response_model=list[dict])
+async def list_handoff_tickets(
+    status: str | None = None,
+    queue: str | None = None,
+    priority: str | None = None,
+    assignee: str | None = None,
+    limit: int = 100,
+    container: AppContainer = Depends(get_container),
+) -> list[dict]:
+    async with container.session_factory() as db:
+        service = HandoffService(db)
+        tickets = await HandoffTicketRepository(db).list(
+            status=status, queue=queue, priority=priority, assignee=assignee, limit=limit
+        )
+        return [await service.admin_view(t) for t in tickets]
+
+
+@router.get("/tickets/{ticket_id}", dependencies=[Depends(require_admin)], response_model=dict)
+async def get_handoff_ticket(
+    ticket_id: str,
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    from app.repositories.session_repository import SessionRepository
+
+    async with container.session_factory() as db:
+        service = HandoffService(db)
+        ticket = await HandoffTicketRepository(db).get(ticket_id)
+        if ticket is None:
+            raise InvalidRequestError("工单不存在")
+        view = await service.admin_view(ticket)
+        messages = await SessionRepository(db).recent_messages(ticket.session_id, limit=20)
+        view["preview"] = [f"{m.role}: {m.content[:220]}" for m in messages]
+        return view
+
+
+@router.post(
+    "/tickets/{ticket_id}/claim", dependencies=[Depends(require_admin)], response_model=dict
+)
+async def claim_handoff_ticket(
+    ticket_id: str,
+    body: TicketClaimInput,
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    async with container.session_factory() as db:
+        ticket = await HandoffService(db).claim(ticket_id, body.assignee)
+        await db.commit()
+        return await HandoffService(db).admin_view(ticket)
+
+
+@router.post(
+    "/tickets/{ticket_id}/assign", dependencies=[Depends(require_admin)], response_model=dict
+)
+async def assign_handoff_ticket(
+    ticket_id: str,
+    body: TicketAssignInput,
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    async with container.session_factory() as db:
+        ticket = await HandoffService(db).assign(ticket_id, body.assignee)
+        await db.commit()
+        return await HandoffService(db).admin_view(ticket)
+
+
+@router.post(
+    "/tickets/{ticket_id}/reply", dependencies=[Depends(require_admin)], response_model=dict
+)
+async def reply_handoff_ticket(
+    ticket_id: str,
+    body: TicketReplyInput,
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    async with container.session_factory() as db:
+        ticket, message = await HandoffService(db).reply(ticket_id, body.content)
+        await db.commit()
+        return {
+            "ticket_id": ticket.ticket_id,
+            "session_id": ticket.session_id,
+            "message_id": message.id,
+            "content": message.content,
+            "created_at": _iso(message.created_at),
+        }
+
+
+@router.patch(
+    "/tickets/{ticket_id}/status", dependencies=[Depends(require_admin)], response_model=dict
+)
+async def set_handoff_ticket_status(
+    ticket_id: str,
+    body: TicketStatusInput,
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    async with container.session_factory() as db:
+        ticket = await HandoffService(db).transition(
+            ticket_id,
+            body.status,
+            resolution=body.resolution,
+            agent_note=body.agent_note,
+            assignee=body.assignee,
+        )
+        await db.commit()
+        return await HandoffService(db).admin_view(ticket)

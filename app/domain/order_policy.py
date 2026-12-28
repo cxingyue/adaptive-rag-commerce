@@ -22,6 +22,7 @@ chat Agent and the admin console never disagree about what is legal.
 from __future__ import annotations
 
 from app.core.exceptions import InvalidRequestError
+from app.domain.handoff_policy import HANDOFF_RULES, handoff_guide
 
 ORDER_STATUS_INFO: dict[str, dict[str, str]] = {
     "created": {
@@ -216,5 +217,6 @@ def status_guide() -> dict:
         "returns": RETURN_STATUS_INFO,
         "return_transitions": {k: sorted(v) for k, v in RETURN_TRANSITIONS.items()},
         "product_statuses": PRODUCT_STATUS_LABELS,
-        "rules": list(BUSINESS_RULES),
+        **handoff_guide(),
+        "rules": list(BUSINESS_RULES) + list(HANDOFF_RULES),
     }

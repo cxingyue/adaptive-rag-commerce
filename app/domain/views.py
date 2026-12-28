@@ -185,7 +185,16 @@ def render_tool_result(tool_name: str, output: dict[str, Any]) -> str:
             f"{output.get('note', '')}"
         )
     if tool_name == "escalate_to_human":
-        return f"已为你创建人工工单 {output.get('ticket_id')}，目前排队待处理，请稍候人工接入。"
+        if output.get("deduped"):
+            return (
+                f"当前会话已有在途人工工单 {output.get('ticket_id')}，"
+                "无需重复提交，坐席接单后将在本会话接管服务。"
+            )
+        position = output.get("position") or 1
+        return (
+            f"已为你创建人工工单 {output.get('ticket_id')}（{output.get('queue_label') or '人工队列'}），"
+            f"当前排队第 {position} 位，坐席接单后会直接在对话中接管服务。"
+        )
     if tool_name == "cancel_order":
         return f"订单 {output.get('order_id')} 已取消，未产生扣款或发货。"
     if tool_name == "create_refund_request":

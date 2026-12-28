@@ -4,10 +4,11 @@ from pydantic import BaseModel, Field
 
 from app.core.enums import ToolRisk
 from app.core.request_scope import get_db_session
-from app.repositories.handoff_repository import HandoffTicketRepository
+from app.domain.handoff_policy import TICKET_QUEUES
 from app.repositories.models import ProductRow
 from app.retrieval.hybrid import HybridRetriever
 from app.schemas.agent import ToolResult
+from app.services.handoff_service import HandoffService
 from app.tools.base import Tool, ToolContext
 
 
@@ -153,24 +154,28 @@ class EscalateToHumanTool(Tool):
     input_model = EscalateInput
 
     async def execute(self, parsed: EscalateInput, context: ToolContext) -> ToolResult:
-        repo = HandoffTicketRepository(get_db_session())
-        ticket = await repo.create(
+        service = HandoffService(get_db_session())
+        ticket, deduped = await service.request_handoff(
             user_id=context.user_id,
             session_id=context.session_id,
             trace_id=context.trace_id,
             reason=parsed.reason,
             trigger=parsed.trigger,
-            priority=parsed.priority if parsed.priority in {"normal", "high"} else "normal",
+            priority=parsed.priority if parsed.priority in {"normal", "high"} else None,
         )
         return ToolResult(
             name=self.name,
             success=True,
             output={
                 "ticket_id": ticket.ticket_id,
-                "queue": "human",
+                "queue": ticket.queue,
                 "status": ticket.status,
                 "reason": ticket.reason,
                 "trigger": ticket.trigger,
                 "priority": ticket.priority,
+                "category": ticket.category,
+                "queue_label": TICKET_QUEUES.get(ticket.queue, ticket.queue),
+                "deduped": deduped,
+                "position": await service.queue_position(ticket),
             },
         )

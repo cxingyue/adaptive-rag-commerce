@@ -11,6 +11,7 @@ import time
 from collections.abc import AsyncIterator
 from typing import cast
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.graph import build_graph
@@ -21,17 +22,20 @@ from app.core.exceptions import GuardrailError, InvalidRequestError, RateLimitEr
 from app.core.ids import new_id
 from app.core.request_scope import request_session
 from app.core.streaming import reset_token_sink, set_token_sink
+from app.domain.handoff_policy import is_user_cancel_request
 from app.infra.rate_limit import RateLimiter
 from app.observability.metrics import REQUEST_LATENCY, REQUESTS, ROUTING, STAGE_LATENCY, TOKEN_USAGE
 from app.providers.base import LLMProvider
-from app.repositories.handoff_repository import ActionProposalRepository
+from app.repositories.handoff_repository import ActionProposalRepository, HandoffTicketRepository
 from app.repositories.idempotency import IdempotencyRepository
+from app.repositories.models import HandoffTicketRow
 from app.repositories.session_repository import SessionRepository
 from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.reranker import DocumentReranker
 from app.schemas.agent import AgentPlan, PlanStep
 from app.schemas.chat import ActionProposal, ChatRequest, ChatResponse, ProductCard
 from app.schemas.common import LatencyBreakdown, TokenUsage
+from app.services.handoff_service import HandoffService
 from app.tools.factory import build_tool_registry
 from app.tools.registry import ToolRegistry
 
@@ -231,12 +235,90 @@ class ChatService:
             registry=self.registry,
         )
 
+    async def _handoff_response(
+        self,
+        db: AsyncSession,
+        request: ChatRequest,
+        *,
+        session_id: str,
+        trace_id: str,
+    ) -> tuple[ChatResponse | None, list[dict]]:
+        """Short-circuit the Agent graph while a human agent owns this session."""
+        stmt = (
+            select(HandoffTicketRow)
+            .where(
+                HandoffTicketRow.session_id == session_id,
+                HandoffTicketRow.user_id == request.user_id,
+                HandoffTicketRow.status.in_(["queued", "claimed", "reopened", "resolved"]),
+            )
+            .order_by(HandoffTicketRow.created_at.desc())
+            .limit(1)
+        )
+        row = (await db.execute(stmt)).scalars().first()
+        if row is None:
+            return None, []
+        service = HandoffService(db)
+        ticket = await HandoffTicketRepository(db).get(row.ticket_id)
+        assert ticket is not None
+        if ticket.status in {"queued", "reopened"} and is_user_cancel_request(request.message):
+            await service.user_cancel(ticket.ticket_id, request.user_id)
+            await db.commit()
+            return None, []
+        if ticket.status == "resolved" and any(
+            word in request.message for word in ("确认", "已解决", "好的", "可以了", "没问题了")
+        ):
+            await service.user_confirm_resolve(ticket.ticket_id, request.user_id)
+            await db.commit()
+            answer = f"工单 {ticket.ticket_id} 已确认解决并关闭，现已恢复智能客服服务。"
+        elif ticket.status == "claimed":
+            answer = (
+                f"当前会话已由人工客服（{ticket.assignee or '值班坐席'}）接管，"
+                f"工单 {ticket.ticket_id} 处理中，您的问题会同步给坐席，请稍候人工回复。"
+            )
+        elif ticket.status == "resolved":
+            answer = (
+                f"人工客服已给出处理结论：{ticket.resolution or '请查看工单详情'}。"
+                f"如问题已解决，请回复「确认已解决」关闭工单 {ticket.ticket_id}。"
+            )
+        else:
+            position = await service.queue_position(ticket)
+            answer = (
+                f"您已有人工工单 {ticket.ticket_id} 正在排队（当前第 {position} 位），"
+                f"坐席接单后将接管本会话，暂由人工为您处理。"
+            )
+        response = ChatResponse(
+            answer=answer,
+            session_id=session_id,
+            trace_id=trace_id,
+            refused=False,
+            latency=LatencyBreakdown(),
+        )
+        trace = [
+            {
+                "node": "handoff_takeover",
+                "detail": {
+                    "ticket_id": ticket.ticket_id,
+                    "ticket_status": ticket.status,
+                    "assignee": ticket.assignee,
+                },
+            }
+        ]
+        return response, trace
+
     async def chat(self, request: ChatRequest, *, trace_id: str) -> ChatResponse:
         await self._enforce_rate_limit(request.user_id)
         started = time.perf_counter()
         session_id = request.session_id or new_id("sess_")
         async with request_session(self._session_factory) as db:
             state = await self._initial_state(db, request, session_id, trace_id)
+            handoff_response, handoff_trace = await self._handoff_response(
+                db, request, session_id=session_id, trace_id=trace_id
+            )
+            if handoff_response is not None:
+                self._observe(handoff_response, started)
+                await self._persist(db, request, handoff_response, trace=handoff_trace)
+                await db.commit()
+                return handoff_response
             result, trace_events = await self._collect_trace(state)
             response = self._to_response(result, session_id=session_id, trace_id=trace_id)
             self._observe(response, started)
@@ -258,6 +340,21 @@ class ChatService:
         session_id = request.session_id or new_id("sess_")
         async with request_session(self._session_factory) as db:
             state = await self._initial_state(db, request, session_id, trace_id)
+            handoff_response, handoff_trace = await self._handoff_response(
+                db, request, session_id=session_id, trace_id=trace_id
+            )
+            if handoff_response is not None:
+                self._observe(handoff_response, started)
+                await self._persist(db, request, handoff_response, trace=handoff_trace)
+                await db.commit()
+                yield {
+                    "event": "node",
+                    "node": "handoff_takeover",
+                    "detail": handoff_trace[0]["detail"],
+                }
+                yield {"event": "answer", "data": handoff_response.model_dump(mode="json")}
+                yield {"event": "done", "trace_id": trace_id}
+                return
             queue: asyncio.Queue[dict | None] = asyncio.Queue()
             holder: dict = {"merged": dict(state), "guardrail": None, "error": None}
             trace_events: list[dict] = []

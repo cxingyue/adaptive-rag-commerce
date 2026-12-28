@@ -70,6 +70,22 @@ _EXTRA_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
         ("refund_id", "VARCHAR(32) DEFAULT ''"),
         ("updated_at", "DATETIME"),
     ),
+    "sessions": (
+        ("handoff_ticket_id", "VARCHAR(64) DEFAULT ''"),
+        ("handoff_state", "VARCHAR(32) DEFAULT 'bot'"),
+    ),
+    "handoff_tickets": (
+        ("category", "VARCHAR(32) DEFAULT 'other'"),
+        ("queue", "VARCHAR(32) DEFAULT 'aftersale'"),
+        ("assignee", "VARCHAR(64) DEFAULT ''"),
+        ("resolution", "TEXT DEFAULT ''"),
+        ("context_json", "TEXT DEFAULT '{}'"),
+        ("related_order_id", "VARCHAR(32) DEFAULT ''"),
+        ("source_action_id", "VARCHAR(64) DEFAULT ''"),
+        ("customer_confirmed", "BOOLEAN DEFAULT 0"),
+        ("sla_due_at", "DATETIME"),
+        ("closed_at", "DATETIME"),
+    ),
 }
 
 

@@ -81,12 +81,21 @@
   .rule-list{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:12px}
   .rule-list li{margin-bottom:6px}
   .arrow{color:var(--dim);font-size:11px}
+  .desk{display:grid;grid-template-columns:minmax(320px,1fr) minmax(380px,1.15fr);gap:14px;align-items:start}
+  .desk-list{display:flex;flex-direction:column;gap:10px;max-height:74vh;overflow:auto;padding-right:4px}
+  .desk-detail{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;min-height:260px}
+  .desk-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer}
+  .desk-card:hover,.desk-card.on{border-color:var(--green-line);background:var(--green-soft)}
+  .desk-card h3{margin:0 0 6px;font-size:13px}
+  .reply-box{display:flex;gap:8px;margin-top:12px}
+  .reply-box textarea{flex:1;min-height:58px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:12px;resize:vertical}
+  @media(max-width:900px){.desk{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header>
   <img class="logo" src="/favicon.png" alt="">
-  <div class="brand"><b>Adaptive-RAG 业务管理台</b><span>用户 · 订单 · 退款单 · 退货单 · 商品，与客服 Agent 共用同一套数据库与状态机</span></div>
+  <div class="brand"><b>Adaptive-RAG 业务管理台</b><span>用户 · 订单 · 退款单 · 退货单 · 商品 · 人工工单，与客服 Agent 共用同一套数据库与状态机</span></div>
   <div class="spacer"></div>
   <label class="btn sm" style="display:inline-flex;align-items:center;gap:6px">当前身份
     <select id="userSelect" style="border:none;background:transparent;color:var(--green);font-weight:600;max-width:150px"></select>
@@ -102,6 +111,7 @@
     <button class="tab" data-tab="returns">退货单</button>
     <button class="tab" data-tab="products">商品管理</button>
     <button class="tab" data-tab="users">用户管理</button>
+    <button class="tab" data-tab="tickets">人工工单</button>
     <button class="tab" data-tab="rules">状态与业务规则</button>
     <button class="tab" data-tab="audit">审计与提案</button>
   </div>
@@ -163,6 +173,23 @@
     <table class="table"><thead><tr><th>用户 ID</th><th>昵称</th><th>脱敏手机号</th><th>角色</th><th>订单数</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table>
   </section>
 
+  <!-- 人工工单：坐席工作台 -->
+  <section class="panel" id="panel-tickets">
+    <div class="stats" id="ticketStats"></div>
+    <div class="banner info">这里是<b>接收转人工</b>的唯一入口：用户端发起转人工后工单进入待接队列，坐席「接单」即接管该会话，Agent 暂停自动回答；「回复」直接写入同一聊天流；填写处理结论并标记「已解决」后，用户端确认即关闭并恢复 Agent。</div>
+    <div class="toolbar">
+      <input type="search" id="ticketSearch" placeholder="搜索工单号 / 用户 / 原因 / 关联订单">
+      <select id="ticketStatusFilter"><option value="">全部状态</option></select>
+      <select id="ticketQueueFilter"><option value="">全部队列</option></select>
+      <input id="ticketAssignee" placeholder="坐席名称（接单/转派）" value="坐席-李敏" style="width:150px">
+      <button class="btn" data-act="verify-order" data-q="我要转人工处理退款争议">回对话验证转人工</button>
+    </div>
+    <div class="desk">
+      <div class="desk-list" id="ticketGrid"></div>
+      <div class="desk-detail" id="ticketDetail"><div class="empty">请选择左侧工单查看交接摘要与会话记录</div></div>
+    </div>
+  </section>
+
   <!-- 状态与业务规则 -->
   <section class="panel" id="panel-rules">
     <p class="hint">以下规则直接来自后端共享状态机 <span class="mono">app/domain/order_policy.py</span>，管理台与客服 Agent 都按这套契约执行。</p>
@@ -175,11 +202,8 @@
 
   <!-- 审计与提案 -->
   <section class="panel" id="panel-audit">
-    <p class="hint">管理端与 Agent 写操作共用一本审计账，可逐条核对谁在什么时候改了什么。</p>
-    <div class="grid">
-      <div class="card"><h3>HITL 待确认 / 历史提案</h3><div id="proposalList"></div></div>
-      <div class="card"><h3>人工工单</h3><div id="ticketList"></div></div>
-    </div>
+    <p class="hint">此处只展示 HITL 用户确认提案与审计日志；人工工单的接收、回复与结案请到「人工工单」坐席工作台。</p>
+    <div class="card"><h3>HITL 待确认 / 历史提案</h3><div id="proposalList"></div></div>
     <h3 style="margin:24px 0 10px">审计日志（最近 80 条）</h3>
     <table class="table"><thead><tr><th>#</th><th>动作</th><th>内容</th><th>时间</th></tr></thead><tbody id="auditBody"></tbody></table>
   </section>
@@ -201,6 +225,7 @@ const $ = (s) => document.querySelector(s);
 let DATA = null;
 let MODAL = null;
 let currentUser = new URLSearchParams(location.search).get('user_id') || '';
+let selectedTicketId = '';
 
 function yuan(c){ return '¥' + (Number(c || 0) / 100).toFixed(2); }
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
@@ -221,11 +246,11 @@ async function api(path, method='GET', body){
 const guide = () => DATA.guide;
 const info = (kind, key) => (guide()[kind] || {})[key] || {};
 const label = (kind, key) => kind === 'products' ? (guide().product_statuses[key] || key) : (info(kind, key).label || key);
-const TRANS_KEY = {orders:'order_transitions', refunds:'refund_transitions', returns:'return_transitions'};
+const TRANS_KEY = {orders:'order_transitions', refunds:'refund_transitions', returns:'return_transitions', tickets:'ticket_transitions'};
 const trans = (kind, key) => (guide()[TRANS_KEY[kind]] || {})[key] || [];
 function statusTag(kind, key){
-  const cls = ['cancelled','refunded','rejected','off_shelf'].includes(key) ? 'stop'
-    : ['created','requested','reviewing','approved','refunding','shipped'].includes(key) ? 'wait' : '';
+  const cls = ['cancelled','refunded','rejected','off_shelf','closed'].includes(key) ? 'stop'
+    : ['created','requested','reviewing','approved','refunding','shipped','queued','reopened'].includes(key) ? 'wait' : '';
   return `<span class="tag ${cls}">${esc(label(kind, key))}</span>`;
 }
 function fillSelect(id, options, allLabel){
@@ -246,6 +271,7 @@ function normalize(data){
       orders: toInfo(labels.orders), refunds: toInfo(labels.refunds), returns: toInfo(labels.returns),
       order_transitions: transitions.orders || [], refund_transitions: transitions.refunds || [],
       return_transitions: transitions.returns || [], product_statuses: {'on_shelf':'在售','off_shelf':'已下架'},
+      tickets: {}, ticket_transitions: {}, ticket_categories: {}, ticket_queues: {}, ticket_priorities: {},
       rules: ['当前后端为旧版本，请重启服务后使用完整状态规则与全实体增删改查。']
     }
   };
@@ -267,7 +293,9 @@ function render(){
   fillSelect('#orderStatusFilter', Object.keys(DATA.guide.orders || {}).map(k => [k, label('orders', k)]), '全部状态');
   fillSelect('#refundStageFilter', Object.keys(DATA.guide.refunds || {}).map(k => [k, label('refunds', k)]), '全部阶段');
   fillSelect('#returnStageFilter', Object.keys(DATA.guide.returns || {}).map(k => [k, label('returns', k)]), '全部阶段');
-  renderOrders(); renderRefunds(); renderReturns(); renderProducts(); renderUsers(); renderRules(); renderAudit();
+  fillSelect('#ticketStatusFilter', Object.keys(DATA.guide.tickets || {}).map(k => [k, label('tickets', k)]), '全部状态');
+  fillSelect('#ticketQueueFilter', Object.entries(DATA.guide.ticket_queues || {}), '全部队列');
+  renderOrders(); renderRefunds(); renderReturns(); renderProducts(); renderUsers(); renderTickets(); renderRules(); renderAudit();
 }
 function renderOrders(){
   const active = DATA.orders.filter(o => ['created','paid','shipped','delivered','refunding'].includes(o.status)).length;
@@ -389,12 +417,62 @@ function renderRules(){
     </div>`;
   }).join('') + `<div class="card"><h3>商品状态</h3><div class="items">${Object.entries(guide().product_statuses).map(([k,v]) => `${esc(k)} = ${esc(v)}`).join(' · ')}</div></div>`;
   $('#ruleList').innerHTML = guide().rules.map(r => `<li>${esc(r)}</li>`).join('');
+  const trows = Object.keys(guide().tickets || {}).map(k => `<tr>
+    <td class="mono">${esc(k)}</td><td>${statusTag('tickets', k)}</td>
+    <td>${esc(info('tickets', k).meaning)}</td>
+    <td>${trans('tickets', k).length ? trans('tickets', k).map(t => esc(label('tickets', t))).join(' / ') : '<span class="arrow">终态</span>'}</td>
+  </tr>`).join('');
+  if(trows) $('#rulesGrid').insertAdjacentHTML('beforeend', `<div class="card"><h3>人工工单状态（${Object.keys(guide().tickets).length} 态）</h3>
+    <table class="table"><thead><tr><th>代码</th><th>含义</th><th>业务说明</th><th>可流转到</th></tr></thead><tbody>${trows}</tbody></table></div>`);
 }
 function renderAudit(){
   const items = (rows, field) => rows.length ? rows.map(r => `<div class="items">${esc(r[field])} · <span class="mono">${esc(r.created_at||'')}</span></div>`).join('') : '<div class="empty">暂无记录</div>';
   $('#proposalList').innerHTML = items(DATA.proposals, 'tool_name');
-  $('#ticketList').innerHTML = items(DATA.tickets, 'reason');
   $('#auditBody').innerHTML = DATA.audit_logs.map(a => `<tr><td>${a.id}</td><td>${esc(a.action)}</td><td class="mono">${esc(a.payload)}</td><td class="mono">${esc(a.created_at)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">暂无审计</td></tr>';
+}
+function renderTickets(){
+  const all = DATA.tickets || [];
+  const waiting = all.filter(t => ['queued','reopened'].includes(t.status)).length;
+  const claimed = all.filter(t => t.status==='claimed').length;
+  const resolved = all.filter(t => t.status==='resolved').length;
+  $('#ticketStats').innerHTML = [['工单总数',all.length],['待接队列',waiting],['人工处理中',claimed],['已解决待确认',resolved]]
+    .map(([t,v]) => `<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('');
+  const q = ($('#ticketSearch').value || '').trim().toLowerCase();
+  const st = $('#ticketStatusFilter').value;
+  const qu = $('#ticketQueueFilter').value;
+  const rows = all.filter(t => (!st || t.status===st) && (!qu || t.queue===qu) &&
+    (!q || [t.ticket_id,t.user_id,t.reason,t.related_order_id,t.assignee,t.resolution].join(' ').toLowerCase().includes(q)));
+  $('#ticketGrid').innerHTML = rows.length ? rows.map(t => `<div class="desk-card ${selectedTicketId===t.ticket_id?'on':''}" data-ticket="${esc(t.ticket_id)}">
+    <h3>${statusTag('tickets', t.status)} <span class="tag ${t.priority==='urgent'?'stop':t.priority==='high'?'wait':''}">${esc(t.priority_label||t.priority)}</span> <span class="tag info">${esc(t.queue_label||t.queue)}</span></h3>
+    <div class="meta"><span class="mono">${esc(t.ticket_id)}</span><span>用户 <b>${esc(t.user_id)}</b></span>${t.position?`<span>排队 <b>第 ${t.position} 位</b></span>`:''}${t.assignee?`<span>坐席 <b>${esc(t.assignee)}</b></span>`:''}</div>
+    <div class="items">${esc(t.reason)}${t.related_order_id?` · 关联 ${esc(t.related_order_id)}`:''}</div>
+  </div>`).join('') : '<div class="empty">没有符合条件的工单</div>';
+  $('#ticketGrid').querySelectorAll('.desk-card').forEach(el => el.onclick = () => { selectedTicketId = el.dataset.ticket; renderTickets(); renderTicketDetail(); });
+  if(selectedTicketId && rows.some(t => t.ticket_id===selectedTicketId)) renderTicketDetail();
+  else if(!selectedTicketId && rows.length){ selectedTicketId = rows[0].ticket_id; renderTickets(); renderTicketDetail(); }
+}
+function renderTicketDetail(){
+  const t = (DATA.tickets || []).find(x => x.ticket_id===selectedTicketId);
+  if(!t){ $('#ticketDetail').innerHTML = '<div class="empty">请选择左侧工单查看交接摘要与会话记录</div>'; return; }
+  const ctx = t.context_json || {};
+  const acts = [
+    ['queued','reopened'].includes(t.status) ? `<button class="btn sm primary" data-act="ticket-claim" data-id="${esc(t.ticket_id)}">接单接管</button>` : '',
+    ['queued','claimed','reopened'].includes(t.status) ? `<button class="btn sm" data-act="ticket-assign" data-id="${esc(t.ticket_id)}">转派坐席</button>` : '',
+    t.status==='claimed' ? `<button class="btn sm primary" data-act="ticket-resolve" data-id="${esc(t.ticket_id)}">标记已解决</button>` : '',
+    ['queued','claimed','reopened','resolved','closed','cancelled'].includes(t.status) && !['queued','cancelled'].includes(t.status) ? `<button class="btn sm" data-act="ticket-status" data-id="${esc(t.ticket_id)}" data-to="reopened">重开工单</button>` : '',
+    ['queued','claimed','reopened'].includes(t.status) ? `<button class="btn sm danger" data-act="ticket-status" data-id="${esc(t.ticket_id)}" data-to="cancelled">取消工单</button>` : ''
+  ].filter(Boolean).join('');
+  const reply = t.status==='claimed' ? `<div class="reply-box"><textarea id="ticketReplyText" placeholder="输入人工回复，将直接出现在用户对话中…"></textarea><button class="btn primary" data-act="ticket-reply" data-id="${esc(t.ticket_id)}">发送回复</button></div>` : '';
+  $('#ticketDetail').innerHTML = `<div class="card" style="border:none;padding:0">
+    <h3><span class="id">${esc(t.ticket_id)}</span>${statusTag('tickets', t.status)}<span class="tag info">${esc(t.category_label||t.category)}</span><span class="tag wait">${esc(t.priority_label||t.priority)}</span></h3>
+    <div class="meta"><span>用户 <b>${esc(t.user_id)}</b></span><span>来源 <b>${esc(t.trigger)}</b></span><span>队列 <b>${esc(t.queue_label||t.queue)}</b></span><span>接单 <b>${esc(t.assignee||'待接单')}</b></span><span>SLA <b>${esc((t.sla_due_at||'').slice(0,16).replace('T',' ')||'-')}</b></span></div>
+    <div class="items"><b>转人工原因：</b>${esc(t.reason)}<br><b>交接摘要：</b>${esc(ctx.summary||'-')}<br><b>关联订单：</b>${esc(t.related_order_id||'无')}${ctx.pending_tool?`<br><b>关联待确认操作：</b>${esc(ctx.pending_tool)} ${esc(JSON.stringify(ctx.pending_arguments||{}))}`:''}<br><b>坐席备注：</b>${esc(t.agent_note||'无')}${t.resolution?`<br><b>处理结论：</b>${esc(t.resolution)}`:''}</div>
+    <div class="acts">
+      ${acts}
+      <button class="btn sm" data-act="verify-order" data-q="${esc(t.related_order_id?t.related_order_id+' 退款到哪了':'我要转人工处理退款争议')}">回对话验证</button>
+    </div>
+    ${reply}
+  </div>`;
 }
 
 /* ---------------------------- CRUD form ---------------------------- */
@@ -563,6 +641,11 @@ document.addEventListener('click', async (ev) => {
     if(act==='order-status') await api(`/admin/orders/${encodeURIComponent(id)}/status`, 'POST', {status:to});
     if(act==='refund-stage') await api(`/admin/refunds/${encodeURIComponent(id)}/stage`, 'POST', {stage:to});
     if(act==='return-stage') await api(`/admin/returns/${encodeURIComponent(id)}/stage`, 'POST', {stage:to});
+    if(act==='ticket-claim') await api(`/admin/tickets/${encodeURIComponent(id)}/claim`, 'POST', {assignee:($('#ticketAssignee').value||'坐席').trim()});
+    if(act==='ticket-assign') await api(`/admin/tickets/${encodeURIComponent(id)}/assign`, 'POST', {assignee:($('#ticketAssignee').value||'坐席').trim()});
+    if(act==='ticket-reply') await api(`/admin/tickets/${encodeURIComponent(id)}/reply`, 'POST', {content:($('#ticketReplyText').value||'').trim()});
+    if(act==='ticket-resolve') await api(`/admin/tickets/${encodeURIComponent(id)}/status`, 'PATCH', {status:'resolved', resolution:prompt('请填写处理结论（用户确认结案时会看到）','')||''});
+    if(act==='ticket-status') await api(`/admin/tickets/${encodeURIComponent(id)}/status`, 'PATCH', {status:to});
     if(act==='product-toggle') await api(`/admin/products/${encodeURIComponent(id)}`, 'PUT', {status:to});
     if(act==='delete'){
       const spec = FORMS[btn.dataset.kind];
@@ -577,7 +660,7 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.panel').forEach(x => x.classList.remove('on'));
   t.classList.add('on'); $('#panel-' + t.dataset.tab).classList.add('on');
 }));
-['#orderSearch','#orderStatusFilter','#refundSearch','#refundStageFilter','#returnSearch','#returnStageFilter','#productSearch','#productStatusFilter','#userSearch']
+['#orderSearch','#orderStatusFilter','#refundSearch','#refundStageFilter','#returnSearch','#returnStageFilter','#productSearch','#productStatusFilter','#userSearch','#ticketSearch','#ticketStatusFilter','#ticketQueueFilter']
   .forEach(s => $(s).addEventListener('input', render));
 $('#userSelect').addEventListener('change', (e) => { currentUser = e.target.value; load(); });
 $('#refreshBtn').addEventListener('click', load);
