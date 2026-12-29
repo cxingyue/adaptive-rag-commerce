@@ -111,7 +111,7 @@ def test_admin_console_api_end_to_end() -> None:
     with TestClient(app) as client:
         page = client.get("/admin-console")
         assert page.status_code == 200 and "Adaptive-RAG 业务管理台" in page.text
-        assert "人工客服" in page.text and "发起退货" in page.text
+        assert "人工客服" in page.text and "售后" in page.text
         assert "状态与业务规则" not in page.text
 
         data = client.get("/api/v1/admin/console-data", params={"user_id": "u_demo"}).json()

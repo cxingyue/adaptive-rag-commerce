@@ -571,7 +571,7 @@ async function ask(message,confirmId){
   const bubble=addMsg('assistant',`<div class="typing"><i></i><i></i><i></i></div>`);
   document.querySelectorAll('.trace-link.on').forEach(b=>b.classList.remove('on'));
   resetTrace();
-  let answerText='', turnTrace=[];
+  let answerText='', turnTrace=[], gotAnswer=false;
   try{
     const body={message,user_id:USER,stream:true};
     if(sessionId) body.session_id=sessionId;
@@ -590,6 +590,7 @@ async function ask(message,confirmId){
         if(ev.event==='node'){ turnTrace.push({node:ev.node,detail:ev.detail||{}}); addStep(ev.node,ev.detail); }
         else if(ev.event==='token'){ answerText+=ev.text||''; if(answerText) bubble.innerHTML=esc(answerText); }
         else if(ev.event==='answer'){
+          gotAnswer=true;
           const data=ev.data; sessionId=data.session_id||sessionId;
           if(sessionId) localStorage.setItem(STORE_KEY,sessionId);
           answerText=data.answer||answerText;
@@ -604,7 +605,10 @@ async function ask(message,confirmId){
           loadSessions(); refreshHandoff();
           shownMessageCount+=2;
         }
-        if(ev.event==='done'){ refreshHandoff(); }
+        if(ev.event==='done'){
+          if(!gotAnswer){ bubble.remove(); shownMessageCount+=1; }
+          refreshHandoff();
+        }
       }
     }
   }catch(e){ bubble.innerHTML=`<span style="color:var(--rose)">请求失败：${esc(e.message)}</span>`; }

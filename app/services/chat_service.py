@@ -242,8 +242,12 @@ class ChatService:
         *,
         session_id: str,
         trace_id: str,
-    ) -> tuple[ChatResponse | None, list[dict]]:
-        """Short-circuit the Agent graph while a human agent owns this session."""
+    ) -> tuple[ChatResponse | None, list[dict], bool]:
+        """Short-circuit the Agent graph while a human agent owns this session.
+
+        The third value is True when the session is owned by a human seat: the
+        user message is saved for the seat, and no bot reply is generated.
+        """
         stmt = (
             select(HandoffTicketRow)
             .where(
@@ -256,14 +260,18 @@ class ChatService:
         )
         row = (await db.execute(stmt)).scalars().first()
         if row is None:
-            return None, []
+            return None, [], False
         service = HandoffService(db)
         ticket = await HandoffTicketRepository(db).get(row.ticket_id)
         assert ticket is not None
         if ticket.status in {"queued", "reopened"} and is_user_cancel_request(request.message):
             await service.user_cancel(ticket.ticket_id, request.user_id)
             await db.commit()
-            return None, []
+            return None, [], False
+        if ticket.status == "claimed":
+            await SessionRepository(db).append_message(session_id, "user", request.message)
+            await db.commit()
+            return None, [], True
         if ticket.status == "resolved" and any(
             word in request.message
             for word in ("还有问题", "没解决", "未解决", "不满意", "继续人工", "转回人工")
@@ -277,11 +285,6 @@ class ChatService:
             await service.user_confirm_resolve(ticket.ticket_id, request.user_id)
             await db.commit()
             answer = "本次人工服务已结束，已恢复智能客服。"
-        elif ticket.status == "claimed":
-            answer = (
-                f"人工客服（{ticket.assignee or '值班坐席'}）已接入，"
-                "您的问题会同步给坐席，请稍候人工回复。"
-            )
         elif ticket.status == "resolved":
             answer = (
                 f"人工客服已给出处理结论：{ticket.resolution or '请确认服务结果'}。"
@@ -310,7 +313,7 @@ class ChatService:
                 },
             }
         ]
-        return response, trace
+        return response, trace, False
 
     async def chat(self, request: ChatRequest, *, trace_id: str) -> ChatResponse:
         await self._enforce_rate_limit(request.user_id)
@@ -318,9 +321,17 @@ class ChatService:
         session_id = request.session_id or new_id("sess_")
         async with request_session(self._session_factory) as db:
             state = await self._initial_state(db, request, session_id, trace_id)
-            handoff_response, handoff_trace = await self._handoff_response(
+            handoff_response, handoff_trace, silent = await self._handoff_response(
                 db, request, session_id=session_id, trace_id=trace_id
             )
+            if silent:
+                return ChatResponse(
+                    answer="",
+                    session_id=session_id,
+                    trace_id=trace_id,
+                    refused=False,
+                    latency=LatencyBreakdown(),
+                )
             if handoff_response is not None:
                 self._observe(handoff_response, started)
                 await self._persist(db, request, handoff_response, trace=handoff_trace)
@@ -347,9 +358,12 @@ class ChatService:
         session_id = request.session_id or new_id("sess_")
         async with request_session(self._session_factory) as db:
             state = await self._initial_state(db, request, session_id, trace_id)
-            handoff_response, handoff_trace = await self._handoff_response(
+            handoff_response, handoff_trace, silent = await self._handoff_response(
                 db, request, session_id=session_id, trace_id=trace_id
             )
+            if silent:
+                yield {"event": "done", "trace_id": trace_id}
+                return
             if handoff_response is not None:
                 self._observe(handoff_response, started)
                 await self._persist(db, request, handoff_response, trace=handoff_trace)

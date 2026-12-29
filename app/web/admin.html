@@ -39,7 +39,6 @@
   .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 14px;min-width:120px}
   .stat b{display:block;font-size:18px;font-weight:600;color:var(--green)}
   .stat span{font-size:11px;color:var(--muted)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(350px,1fr));gap:14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
   .card h3{margin:0 0 10px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .card h3 .id{font-family:Consolas,monospace;font-size:12px;color:var(--green);font-weight:500}
@@ -49,18 +48,21 @@
   .tag.wait{background:var(--amber-soft);color:var(--amber)}
   .tag.stop{background:var(--rose-soft);color:var(--rose)}
   .tag.info{background:var(--blue-soft);color:var(--blue)}
+  .tag.ref{background:var(--blue-soft);color:var(--blue)}
+  .tag.ret{background:var(--amber-soft);color:var(--amber)}
   .acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   .items{margin-top:10px;padding:8px 10px;background:var(--soft);border-radius:8px;font-size:11.5px;color:var(--muted)}
-  .aftersale{margin-top:10px;border:1px solid var(--line);border-left:3px solid var(--green-line);border-radius:9px;overflow:hidden}
-  .as-row{padding:9px 10px;background:#fcfcfa;border-bottom:1px solid var(--line)}
-  .as-row:last-child{border-bottom:none}
-  .as-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px}
-  .as-type{font-size:10px;padding:1px 6px;border-radius:5px;background:var(--blue-soft);color:var(--blue);font-weight:600}
-  .as-type.ret{background:var(--amber-soft);color:var(--amber)}
-  .as-id{font-family:Consolas,monospace;color:var(--green)}
-  .as-detail{color:var(--muted);font-size:11px;margin-top:4px}
-  .as-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .table td.n{font-family:Consolas,monospace;color:var(--green);font-weight:600;white-space:nowrap}
+  .table td small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .row-acts{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .as-toggle{border:1px solid var(--green-line);background:var(--green-soft);color:var(--green);padding:2px 8px;border-radius:6px;font-size:11px;cursor:pointer;white-space:nowrap}
+  .subrow td{background:#f7faf8;padding:8px 12px;border-left:3px solid var(--green-line)}
+  .as-table{width:100%;border-collapse:collapse}
+  .as-table td{padding:8px 12px;border-bottom:1px solid var(--line);font-size:11.5px}
+  .as-table tr:last-child td{border-bottom:none}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+  .table{width:100%;min-width:960px;border-collapse:collapse;background:var(--card)}
+  .row-select{padding:4px 8px;font-size:11px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--green);cursor:pointer;max-width:150px}
   .table th,.table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:12px;vertical-align:middle}
   .table th{background:var(--soft);color:var(--muted);font-weight:500;white-space:nowrap}
   .table tr:last-child td{border-bottom:none}
@@ -128,7 +130,7 @@
       <select id="aftersaleFilter"><option value="">全部订单</option><option value="with">含售后</option><option value="none">无售后</option></select>
       <button class="btn primary" data-open-form="orders">+ 新建订单</button>
     </div>
-    <div class="grid" id="orderGrid"></div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>订单号</th><th>用户</th><th>状态</th><th>商品</th><th>实付</th><th>售后</th><th>操作</th></tr></thead><tbody id="orderBody"></tbody></table></div>
   </section>
 
   <section class="panel" id="panel-products">
@@ -138,7 +140,7 @@
       <select id="productStatusFilter"><option value="">全部状态</option><option value="on_shelf">在售</option><option value="off_shelf">已下架</option></select>
       <button class="btn primary" data-open-form="products">+ 新建商品</button>
     </div>
-    <table class="table"><thead><tr><th>SKU</th><th>商品信息</th><th>类目</th><th>售价</th><th>库存</th><th>保修</th><th>状态</th><th>操作</th></tr></thead><tbody id="productBody"></tbody></table>
+    <div class="table-wrap"><table class="table"><thead><tr><th>SKU</th><th>商品信息</th><th>类目</th><th>售价</th><th>库存</th><th>保修</th><th>状态</th><th>操作</th></tr></thead><tbody id="productBody"></tbody></table></div>
   </section>
 
   <section class="panel" id="panel-users">
@@ -146,7 +148,7 @@
       <input type="search" id="userSearch" placeholder="搜索用户 ID / 昵称 / 手机号">
       <button class="btn primary" data-open-form="users">+ 新建用户</button>
     </div>
-    <table class="table"><thead><tr><th>用户 ID</th><th>昵称</th><th>脱敏手机号</th><th>角色</th><th>订单数</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table>
+    <div class="table-wrap"><table class="table"><thead><tr><th>用户 ID</th><th>昵称</th><th>脱敏手机号</th><th>角色</th><th>订单数</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table></div>
   </section>
 
   <section class="panel" id="panel-tickets">
@@ -242,8 +244,13 @@ function render(){
   fillSelect('#ticketQueueFilter', Object.entries(DATA.guide.ticket_queues || {}), '全部队列');
   renderOrders(); renderProducts(); renderUsers(); renderTickets();
 }
+const AS_OPEN = new Set();
+function statusSelect(kind,id,key){
+  const opts = trans(kind,key);
+  if(!opts.length) return '';
+  return `<select class="row-select" data-status-select="${kind}" data-id="${esc(id)}"><option value="">推进状态</option>${opts.map(s=>`<option value="${esc(s)}">→ ${esc(label(kind,s))}</option>`).join('')}</select>`;
+}
 function renderOrders(){
-  const active = DATA.orders.filter(o => ['created','paid','shipped','delivered','refunding'].includes(o.status)).length;
   const waiting = (DATA.tickets || []).filter(t => ['queued','reopened'].includes(t.status)).length;
   $('#orderStats').innerHTML = [
     ['订单总数', DATA.orders.length], ['售后单', DATA.refunds.length + DATA.returns.length],
@@ -265,41 +272,49 @@ function renderOrders(){
       ...refunds.map(r=>r.refund_id), ...returns.map(r=>r.return_id)].join(' ').toLowerCase();
     return text.includes(q);
   });
-  $('#orderGrid').innerHTML = rows.length ? rows.map(o => {
+  $('#orderBody').innerHTML = rows.length ? rows.map(o => {
     const refunds = DATA.refunds.filter(r => r.order_id === o.order_id);
     const returns = DATA.returns.filter(r => r.order_id === o.order_id);
-    const buttons = trans('orders', o.status).map(s => `<button class="btn sm" data-act="order-status" data-id="${esc(o.order_id)}" data-to="${s}">→ ${esc(label('orders', s))}</button>`).join('');
+    const buttons = statusSelect('orders', o.order_id, o.status);
     const items = o.items.map(i => `${esc(i.name)} ×${i.quantity}${i.customized?'（定制）':''}`).join('、');
-    const aftersale = (refunds.length || returns.length) ? `<div class="aftersale">${
+    const asCount = refunds.length + returns.length;
+    const open = AS_OPEN.has(o.order_id);
+    const toggle = asCount ? `<button class="as-toggle" data-act="as-toggle" data-id="${esc(o.order_id)}">${open?'收起':''}售后 ${asCount}</button>` : '—';
+    const sub = open && asCount ? `<tr class="subrow"><td colspan="7"><table class="as-table">${
       refunds.map(r => {
-        const next = trans('refunds', r.stage).map(s => `<button class="btn sm" data-act="refund-stage" data-id="${esc(r.refund_id)}" data-to="${s}">→ ${esc(label('refunds', s))}</button>`).join('');
-        return `<div class="as-row"><div class="as-head">
-          <span class="as-type">退款</span><span class="as-id">${esc(r.refund_id)}</span>${statusTag('refunds', r.stage)}<span class="mono">${yuan(r.amount_cents)}</span>
-        </div><div class="as-detail">${esc(r.reason||'')}${r.return_ids.length?' · 关联退货 '+r.return_ids.map(esc).join('、'):''}</div>
-        <div class="as-acts">${next}<button class="btn sm" data-open-form="refunds" data-id="${esc(r.refund_id)}">编辑</button><button class="btn sm danger" data-act="delete" data-kind="refunds" data-id="${esc(r.refund_id)}">删除</button></div></div>`;
+        const next = statusSelect('refunds', r.refund_id, r.stage);
+        return `<tr>
+          <td class="n">${esc(r.refund_id)}</td>
+          <td><span class="tag ref">退款</span></td>
+          <td>${statusTag('refunds', r.stage)}</td>
+          <td>${yuan(r.amount_cents)} <small>${esc(r.reason||'')} · ${esc(r.arrival_channel||'原路退回')}</small></td>
+          <td>${r.return_ids.length?`关联退货 ${r.return_ids.map(esc).join('、')}`:'—'}</td>
+          <td><div class="row-acts">${next}<button class="btn sm" data-open-form="refunds" data-id="${esc(r.refund_id)}">编辑</button><button class="btn sm danger" data-act="delete" data-kind="refunds" data-id="${esc(r.refund_id)}">删除</button></div></td>
+        </tr>`;
       }).join('') + returns.map(r => {
-        const next = trans('returns', r.status).map(s => `<button class="btn sm" data-act="return-stage" data-id="${esc(r.return_id)}" data-to="${s}">→ ${esc(label('returns', s))}</button>`).join('');
-        return `<div class="as-row"><div class="as-head">
-          <span class="as-type ret">退货</span><span class="as-id">${esc(r.return_id)}</span>${statusTag('returns', r.status)}${r.logistics_no?`<span class="mono">${esc(r.logistics_no)}</span>`:''}
-        </div><div class="as-detail">${esc(r.reason||'')}${r.refund_id?' · 关联退款 '+esc(r.refund_id):''}</div>
-        <div class="as-acts">${next}<button class="btn sm" data-open-form="returns" data-id="${esc(r.return_id)}">编辑</button><button class="btn sm danger" data-act="delete" data-kind="returns" data-id="${esc(r.return_id)}">删除</button></div></div>`;
+        const next = statusSelect('returns', r.return_id, r.status);
+        return `<tr>
+          <td class="n">${esc(r.return_id)}</td>
+          <td><span class="tag ret">退货</span></td>
+          <td>${statusTag('returns', r.status)}</td>
+          <td>${r.logistics_no?`运单 ${esc(r.logistics_no)}`:'待寄回'} <small>${esc(r.reason||'')}</small></td>
+          <td>${r.refund_id?`关联退款 ${esc(r.refund_id)}`:'—'}</td>
+          <td><div class="row-acts">${next}<button class="btn sm" data-open-form="returns" data-id="${esc(r.return_id)}">编辑</button><button class="btn sm danger" data-act="delete" data-kind="returns" data-id="${esc(r.return_id)}">删除</button></div></td>
+        </tr>`;
       }).join('')
-    })</div>` : '';
-    return `<div class="card">
-      <h3><span class="id">${esc(o.order_id)}</span>${statusTag('orders', o.status)}<span class="tag info">${esc(o.user_id)}</span></h3>
-      <div class="meta"><span>实付 <b>${yuan(o.total_cents)}</b></span><span>收货 <b>${esc(o.receiver_city||'-')}</b></span><span>运单 <b>${esc(o.tracking_no||'-')}</b></span></div>
-      <div class="items">${items || '无商品明细'}</div>
-      ${aftersale}
-      <div class="acts">
-        ${buttons}
-        <button class="btn sm" data-open-form="orders" data-id="${esc(o.order_id)}">编辑</button>
-        <button class="btn sm" data-open-form="refunds" data-order="${esc(o.order_id)}">发起退款</button>
-        <button class="btn sm" data-open-form="returns" data-order="${esc(o.order_id)}">发起退货</button>
-        <button class="btn sm danger" data-act="delete" data-kind="orders" data-id="${esc(o.order_id)}">删除</button>
-      </div>
-    </div>`;
-  }).join('') : '<div class="empty">没有符合条件的订单</div>';
+    }</table></td></tr>` : '';
+    return `<tr>
+      <td class="n">${esc(o.order_id)}<small>${esc(now(o.created_at))}</small></td>
+      <td>${esc(o.user_id)}</td>
+      <td>${statusTag('orders', o.status)}</td>
+      <td>${items || '—'}<small>${esc(o.receiver_city||'')}${o.tracking_no?' · '+esc(o.tracking_no):''}</small></td>
+      <td><b>${yuan(o.total_cents)}</b></td>
+      <td>${toggle}</td>
+      <td><div class="row-acts">${buttons}<button class="btn sm" data-open-form="orders" data-id="${esc(o.order_id)}">编辑</button><button class="btn sm" data-open-form="refunds" data-order="${esc(o.order_id)}">退款</button><button class="btn sm" data-open-form="returns" data-order="${esc(o.order_id)}">退货</button><button class="btn sm danger" data-act="delete" data-kind="orders" data-id="${esc(o.order_id)}">删除</button></div></td>
+    </tr>${sub}`;
+  }).join('') : '<tr><td colspan="7" class="empty">没有符合条件的订单</td></tr>';
 }
+function now(iso){ return iso ? String(iso).slice(5,16).replace('T',' ') : ''; }
 function renderProducts(){
   const onShelf = DATA.products.filter(p => p.status==='on_shelf').length;
   const stock = DATA.products.reduce((a,p) => a + Number(p.inventory||0), 0);
@@ -555,6 +570,7 @@ document.addEventListener('click', async (ev) => {
   const act = btn.dataset.act, id = btn.dataset.id, to = btn.dataset.to;
   try{
     if(act==='switch-user'){ currentUser = id; await load(); return; }
+    if(act==='as-toggle'){ AS_OPEN.has(id) ? AS_OPEN.delete(id) : AS_OPEN.add(id); renderOrders(); return; }
     if(act==='order-status') await api(`/admin/orders/${encodeURIComponent(id)}/status`, 'POST', {status:to});
     if(act==='refund-stage') await api(`/admin/refunds/${encodeURIComponent(id)}/stage`, 'POST', {stage:to});
     if(act==='return-stage') await api(`/admin/returns/${encodeURIComponent(id)}/stage`, 'POST', {stage:to});
@@ -576,6 +592,17 @@ document.addEventListener('click', async (ev) => {
     await load();
     $('#banner').style.display = 'none';
   }catch(e){ banner('操作失败：' + e.message); }
+});
+document.addEventListener('change', async (ev) => {
+  const sel = ev.target.closest('[data-status-select]');
+  if(!sel || !sel.value) return;
+  const kind = sel.dataset.statusSelect, id = sel.dataset.id, to = sel.value;
+  const cfg = {orders:['/admin/orders/','status'],refunds:['/admin/refunds/','stage'],returns:['/admin/returns/','stage']}[kind];
+  if(!cfg) return;
+  try{
+    await api(`${cfg[0]}${encodeURIComponent(id)}/${cfg[1]}`, 'POST', {[cfg[1]]:to});
+    await load();
+  }catch(e){ banner('状态变更失败：' + e.message); }
 });
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));

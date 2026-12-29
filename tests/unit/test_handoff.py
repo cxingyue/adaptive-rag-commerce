@@ -187,7 +187,10 @@ def test_takeover_blocks_agent_and_restores_after_close() -> None:
             "/api/v1/chat",
             json={"message": "ORD10001 什么状态", "user_id": "u_demo", "session_id": sid},
         ).json()
-        assert "人工客服" in claimed["answer"] and "已接入" in claimed["answer"]
+        assert claimed["answer"] == ""
+        session = client.get(f"/api/v1/sessions/{sid}", params={"user_id": "u_demo"}).json()
+        assert any(m["role"] == "user" and "ORD10001" in m["content"] for m in session["messages"])
+        assert not any("已接入" in m["content"] for m in session["messages"])
 
         client.patch(
             f"/api/v1/admin/tickets/{tid}/status",
