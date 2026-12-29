@@ -23,7 +23,7 @@ from app.tools.permissions import WRITE_RISKS
 from app.tools.registry import ToolRegistry
 
 _ORDER_RE = re.compile(r"ORD\d+", re.IGNORECASE)
-_ALWAYS_AVAILABLE = ("search_knowledge", "escalate_to_human")
+_ALWAYS_AVAILABLE = ("search_knowledge",)
 
 
 class Planner:
@@ -326,22 +326,12 @@ async def planner_node(state: AgentState, planner: Planner) -> dict:
             )
             plan.rationale = f"{plan.rationale};cancel_intent_contract"
             planning_source = "cancel_intent_contract"
-    if (
-        intent is not None
-        and intent.label.value == "human_handoff"
-        and "escalate_to_human" in planner._registry.names()
-        and not any(step.tool_name == "escalate_to_human" for step in plan.steps)
-    ):
-        plan.steps.append(
-            PlanStep(
-                step_id=len(plan.steps) + 1,
-                goal="生成转人工工单",
-                tool_name="escalate_to_human",
-                arguments={"reason": query[:200], "trigger": "user_request"},
-            )
-        )
-        plan.rationale = f"{plan.rationale};handoff_intent_contract"
-        planning_source = "handoff_intent_contract"
+    if intent is not None and intent.label.value == "human_handoff":
+        # Transfer to a human is offered as an in-conversation button and only
+        # created when the user clicks it; never auto-create a ticket here.
+        plan.steps = [s for s in plan.steps if s.tool_name != "escalate_to_human"]
+        plan.rationale = f"{plan.rationale};handoff_offer_only"
+        planning_source = "handoff_offer_only"
     if (
         not ctx["history"]
         and not state.get("confirm_action_id")

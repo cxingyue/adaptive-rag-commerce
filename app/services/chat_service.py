@@ -22,7 +22,7 @@ from app.core.exceptions import GuardrailError, InvalidRequestError, RateLimitEr
 from app.core.ids import new_id
 from app.core.request_scope import request_session
 from app.core.streaming import reset_token_sink, set_token_sink
-from app.domain.handoff_policy import is_user_cancel_request
+from app.domain.handoff_policy import derive_category, is_user_cancel_request
 from app.infra.rate_limit import RateLimiter
 from app.observability.metrics import REQUEST_LATENCY, REQUESTS, ROUTING, STAGE_LATENCY, TOKEN_USAGE
 from app.providers.base import LLMProvider
@@ -33,7 +33,7 @@ from app.repositories.session_repository import SessionRepository
 from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.reranker import DocumentReranker
 from app.schemas.agent import AgentPlan, PlanStep
-from app.schemas.chat import ActionProposal, ChatRequest, ChatResponse, ProductCard
+from app.schemas.chat import ActionProposal, ChatRequest, ChatResponse, HandoffOffer, ProductCard
 from app.schemas.common import LatencyBreakdown, TokenUsage
 from app.services.handoff_service import HandoffService
 from app.tools.factory import build_tool_registry
@@ -265,26 +265,33 @@ class ChatService:
             await db.commit()
             return None, []
         if ticket.status == "resolved" and any(
+            word in request.message
+            for word in ("还有问题", "没解决", "未解决", "不满意", "继续人工", "转回人工")
+        ):
+            await service.user_reopen(ticket.ticket_id, request.user_id)
+            await db.commit()
+            answer = "已为您重新转接人工客服，请稍候坐席接入。"
+        elif ticket.status == "resolved" and any(
             word in request.message for word in ("确认", "已解决", "好的", "可以了", "没问题了")
         ):
             await service.user_confirm_resolve(ticket.ticket_id, request.user_id)
             await db.commit()
-            answer = f"工单 {ticket.ticket_id} 已确认解决并关闭，现已恢复智能客服服务。"
+            answer = "本次人工服务已结束，已恢复智能客服。"
         elif ticket.status == "claimed":
             answer = (
-                f"当前会话已由人工客服（{ticket.assignee or '值班坐席'}）接管，"
-                f"工单 {ticket.ticket_id} 处理中，您的问题会同步给坐席，请稍候人工回复。"
+                f"人工客服（{ticket.assignee or '值班坐席'}）已接入，"
+                "您的问题会同步给坐席，请稍候人工回复。"
             )
         elif ticket.status == "resolved":
             answer = (
-                f"人工客服已给出处理结论：{ticket.resolution or '请查看工单详情'}。"
-                f"如问题已解决，请回复「确认已解决」关闭工单 {ticket.ticket_id}。"
+                f"人工客服已给出处理结论：{ticket.resolution or '请确认服务结果'}。"
+                "如问题已解决，请回复「确认已解决」；如仍需协助，可回复「还有问题」。"
             )
         else:
             position = await service.queue_position(ticket)
             answer = (
-                f"您已有人工工单 {ticket.ticket_id} 正在排队（当前第 {position} 位），"
-                f"坐席接单后将接管本会话，暂由人工为您处理。"
+                f"您已排队等待人工客服（当前第 {position} 位），"
+                "坐席接入后会直接在本会话为您服务。"
             )
         response = ChatResponse(
             answer=answer,
@@ -584,6 +591,8 @@ class ChatService:
         answer = result.get("final_answer") or "暂时无法回答，请稍后重试。"
         strategy = result.get("strategy")
         intent = result.get("intent")
+        if intent and intent.label.value == "human_handoff":
+            answer = "好的，我可以为您转接人工客服，点击下方按钮即可接入，坐席会在当前对话中继续为您服务。"
         return ChatResponse(
             answer=answer,
             session_id=session_id,
@@ -594,10 +603,43 @@ class ChatService:
             citations=result.get("citations") or [],
             product_cards=_extract_product_cards(result.get("tool_results") or []),
             pending_action=result.get("pending_action"),
+            handoff_offer=self._handoff_offer(result),
             refused=bool(result.get("refused")),
             error_code=result.get("error"),
             token_usage=result.get("token_usage") or TokenUsage(),
             latency=result.get("latency") or LatencyBreakdown(),
+        )
+
+    def _handoff_offer(self, result: AgentState) -> HandoffOffer | None:
+        """Attach an in-conversation transfer button only for genuine handoff triggers."""
+        if result.get("refusal_reason") == "guardrail":
+            return None
+        intent = result.get("intent")
+        intent_label = intent.label.value if intent else ""
+        refusal_reason = result.get("refusal_reason") or ""
+        strategy = result.get("strategy")
+        if intent_label == "human_handoff":
+            trigger = "user_request"
+        elif intent_label == "complaint":
+            trigger = "complaint"
+        elif refusal_reason == "evidence_gap":
+            trigger = "no_evidence"
+        elif (
+            result.get("refused")
+            or strategy == RetrievalStrategy.REFUSE
+            or intent_label == "out_of_scope"
+            or result.get("error")
+        ):
+            trigger = "policy_gap"
+        else:
+            return None
+        reason = (result.get("user_query") or "需要人工协助")[:200]
+        order = re.search(r"ORD\d+", reason, re.IGNORECASE)
+        return HandoffOffer(
+            reason=reason,
+            category=derive_category(reason, trigger),
+            trigger=trigger,
+            related_order_id=order.group(0).upper() if order else "",
         )
 
     def _observe(self, response: ChatResponse, started: float) -> None:

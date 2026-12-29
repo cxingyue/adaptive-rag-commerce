@@ -42,6 +42,16 @@ class ProductCard(Product):
     """A product surfaced by a tool call, rendered as a clickable card in the UI."""
 
 
+class HandoffOffer(BaseModel):
+    """In-conversation transfer-to-human entry attached when the bot cannot finish."""
+
+    label: str = "转人工客服"
+    reason: str = ""
+    category: str = "other"
+    trigger: str = "user_request"
+    related_order_id: str = ""
+
+
 class ChatResponse(BaseModel):
     answer: str
     session_id: str
@@ -52,6 +62,7 @@ class ChatResponse(BaseModel):
     citations: list[Citation] = Field(default_factory=list)
     product_cards: list[ProductCard] = Field(default_factory=list)
     pending_action: ActionProposal | None = None
+    handoff_offer: HandoffOffer | None = None
     refused: bool = False
     error_code: str | None = None
     token_usage: TokenUsage = Field(default_factory=TokenUsage)

@@ -330,6 +330,22 @@ class HandoffService:
         await self._session.flush()
         return updated
 
+    async def user_reopen(self, ticket_id: str, user_id: str) -> HandoffTicket:
+        ticket = await self._repo.get(ticket_id)
+        if ticket is None:
+            raise InvalidRequestError("工单不存在")
+        if ticket.user_id != user_id:
+            raise InvalidRequestError("工单不存在或无权操作")
+        if ticket.status != "resolved":
+            raise InvalidRequestError("只有已解决待确认的工单可以由用户重新打开")
+        assert_ticket_transition(ticket.status, "reopened")
+        updated = await self._repo.update(ticket_id, status="reopened", customer_confirmed=False)
+        assert updated is not None
+        await self._sync_session(updated)
+        self._audit("ticket_reopened", {"ticket_id": ticket_id, "user_id": user_id})
+        await self._session.flush()
+        return updated
+
     async def queue_position(self, ticket: HandoffTicket) -> int:
         if ticket.status not in {"queued", "reopened"}:
             return 0

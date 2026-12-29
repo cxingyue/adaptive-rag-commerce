@@ -186,14 +186,10 @@ def render_tool_result(tool_name: str, output: dict[str, Any]) -> str:
         )
     if tool_name == "escalate_to_human":
         if output.get("deduped"):
-            return (
-                f"当前会话已有在途人工工单 {output.get('ticket_id')}，"
-                "无需重复提交，坐席接单后将在本会话接管服务。"
-            )
+            return "您已申请人工客服，正在排队中，坐席接入后会直接在本会话为您服务，无需重复提交。"
         position = output.get("position") or 1
         return (
-            f"已为你创建人工工单 {output.get('ticket_id')}（{output.get('queue_label') or '人工队列'}），"
-            f"当前排队第 {position} 位，坐席接单后会直接在对话中接管服务。"
+            f"已为您转接人工客服，当前排队第 {position} 位，" "坐席接入后会直接在本会话为您服务。"
         )
     if tool_name == "cancel_order":
         return f"订单 {output.get('order_id')} 已取消，未产生扣款或发货。"

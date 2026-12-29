@@ -19,6 +19,7 @@ class TicketCreateInput(BaseModel):
     reason: str = Field(min_length=1, max_length=200)
     session_id: str = Field(default="", max_length=64)
     category: str | None = Field(default=None, max_length=32)
+    trigger: str = Field(default="user_request", max_length=32)
     related_order_id: str = Field(default="", max_length=32)
 
 
@@ -56,7 +57,7 @@ async def create_my_ticket(
             user_id=user_id,
             session_id=session_id,
             reason=payload.reason,
-            trigger="user_request",
+            trigger=payload.trigger or "user_request",
             category=payload.category,
             related_order_id=payload.related_order_id,
         )
@@ -101,5 +102,18 @@ async def confirm_my_ticket(
     async with container.session_factory() as db:
         service = HandoffService(db)
         ticket = await service.user_confirm_resolve(ticket_id, user_id)
+        await db.commit()
+        return await service.public_view(ticket)
+
+
+@router.post("/{ticket_id}/reopen", response_model=dict)
+async def reopen_my_ticket(
+    ticket_id: str,
+    user_id: str = "u_demo",
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    async with container.session_factory() as db:
+        service = HandoffService(db)
+        ticket = await service.user_reopen(ticket_id, user_id)
         await db.commit()
         return await service.public_view(ticket)

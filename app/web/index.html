@@ -66,15 +66,19 @@
   .tkt-status.reopened{background:var(--amber-soft);color:var(--amber)}
   .tkt-status.resolved{background:var(--green-soft);color:var(--green)}
   .tkt-status.cancelled{background:var(--soft);color:var(--muted)}
-  .handoff-bar{display:none;max-width:720px;margin:0 auto 9px;padding:8px 12px;border:1px solid var(--amber);border-radius:9px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;align-items:center;gap:10px}
-  .handoff-bar.show{display:flex}
-  .handoff-bar b{flex:1;font-weight:500}
-  .handoff-bar button{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:4px 9px;border-radius:7px;cursor:pointer;font-size:11px}
-  .human-btn{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:0 13px;border-radius:9px;cursor:pointer;font-size:11.5px;white-space:nowrap}
-  .human-btn:hover{border-color:var(--amber);color:var(--amber);background:var(--amber-soft)}
-  .human-form{display:flex;flex-direction:column;gap:10px}
-  .human-form textarea,.human-form input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--foreground);border-radius:8px;padding:9px 11px;font-size:12px;font-family:inherit}
-  .human-form .acts{display:flex;justify-content:flex-end;gap:8px}
+  .handoff-offer{margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}
+  .btn-offer{border:1px solid var(--green);background:var(--green-soft);color:var(--green);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;transition:.15s}
+  .btn-offer:hover{background:var(--green);color:#fff}
+  .btn-offer:disabled{opacity:.55;cursor:default}
+  .sys-card{max-width:560px;margin:0 auto;align-self:center;text-align:center;padding:9px 14px;border-radius:10px;background:var(--soft);color:var(--muted);font-size:11.5px;line-height:1.7}
+  .sys-line b{color:var(--ink)}
+  .sys-acts{display:flex;justify-content:center;gap:10px;margin-top:7px}
+  .sys-acts button{border:1px solid var(--line);background:var(--card);color:var(--muted);padding:3px 10px;border-radius:7px;cursor:pointer;font-size:11px;font-family:inherit;transition:.12s}
+  .sys-acts button:hover{border-color:var(--green-line);color:var(--green)}
+  .sys-acts button.ok{border-color:var(--green);background:var(--green);color:#fff}
+  .sys-acts button.ok:hover{background:var(--green-dark)}
+  .msg.human .avatar{background:#3a5d80;border-color:#3a5d80;color:#fff;font-size:10px;font-weight:600}
+  .msg.human .bubble{border-color:#c9dceb;background:#f6f9fc}
 
   .cols{display:flex;flex:1;min-height:0;--sidebar-w:238px;--trace-w:326px;--doc-w:360px}
   .resizer{width:5px;flex:none;cursor:col-resize;position:relative;z-index:10;background:transparent}
@@ -227,12 +231,12 @@
 <div class="app">
 <header>
   <div class="logo"><img src="/favicon.png" alt=""></div>
-  <div class="brand"><b>Adaptive-RAG 智能客服</b><span>多智能体 · 自适应检索 · 电商售后演示</span></div>
+  <div class="brand"><b>Adaptive-RAG 智能客服</b></div>
   <div class="status"><span class="dot" id="dot"></span><span id="statusText">连接中…</span></div>
   <div class="hdr-actions">
-    <a class="trace-toggle" href="/admin-console" style="text-decoration:none">业务管理台</a>
-    <button class="tkt-toggle" id="tktToggle">我的工单<span class="tkt-badge" id="tktCount">0</span></button>
+    <button class="tkt-toggle" id="tktToggle">服务记录<span class="tkt-badge" id="tktCount">0</span></button>
     <button class="trace-toggle on" id="traceToggle">◧ 执行轨迹</button>
+    <a class="trace-toggle" href="/admin-console" style="text-decoration:none">业务管理台</a>
   </div>
 </header>
 <div class="cols" id="cols">
@@ -248,24 +252,21 @@
         <div class="empty" id="empty">
           <div class="logo-lg"><img src="/favicon.png" alt=""></div>
           <h1>有什么可以帮您？</h1>
-          <p>Adaptive-RAG 电商客服演示：意图识别、五策略路由、混合检索与用户确认全部真实运行。<br>右侧「执行轨迹」会实时展示每一步决策，转人工后由管理台坐席接管。</p>
           <div class="quick">
-            <button class="qcard" data-q="定制马克杯过了7天但是有质量问题能退吗">定制商品过7天有质量问题能退吗？<small>多跳检索 · 引用政策条款</small></button>
-            <button class="qcard" data-q="取消订单ORD10003">取消订单 ORD10003<small>工具调用 · 用户确认 HITL</small></button>
-            <button class="qcard" data-q="查一下订单ORD10001的物流">查订单 ORD10001 的物流<small>意图识别 · 工具调用</small></button>
-            <button class="qcard" data-q="你们支持花呗分期吗">你们支持花呗分期吗<small>知识库检索 · 单跳回答</small></button>
-            <button class="qcard" data-q="推荐一款降噪耳机，发我商品链接">推荐降噪耳机并发商品链接<small>商品卡片 · 真实详情页</small></button>
-            <button class="qcard" data-q="我要转人工处理退款争议">我要转人工处理退款争议<small>人工工单 · 坐席接管</small></button>
+            <button class="qcard" data-q="定制马克杯过了7天但是有质量问题能退吗">定制商品过7天有质量问题能退吗？</button>
+            <button class="qcard" data-q="取消订单ORD10003">取消订单 ORD10003</button>
+            <button class="qcard" data-q="查一下订单ORD10001的物流">查订单 ORD10001 的物流</button>
+            <button class="qcard" data-q="你们支持花呗分期吗">你们支持花呗分期吗</button>
+            <button class="qcard" data-q="推荐一款降噪耳机，发我商品链接">推荐降噪耳机并发商品链接</button>
+            <button class="qcard" data-q="我要转人工处理退款争议">我要转人工处理退款争议</button>
           </div>
         </div>
       </div>
     </main>
     <div class="composer">
       <div class="cwrap">
-        <div class="handoff-bar" id="handoffBar"><b id="handoffBarText"></b><span id="handoffBarActs"></span></div>
         <div class="inputrow">
           <textarea id="input" placeholder="输入您的问题，回车发送（Shift+Enter 换行）…" rows="1"></textarea>
-          <button class="human-btn" id="humanBtn">转人工</button>
           <button class="send" id="send">发送 ↵</button>
         </div>
       </div>
@@ -290,19 +291,6 @@
   <div class="tkt-drawer">
     <div class="tkt-head"><b>我的工单</b><button class="doc-close" id="tktClose">×</button></div>
     <div class="tkt-body" id="tktBody">加载中…</div>
-  </div>
-</div>
-<div class="tkt-mask" id="humanMask">
-  <div class="tkt-drawer" style="width:min(400px,92vw)">
-    <div class="tkt-head"><b>转接人工客服</b><button class="doc-close" id="humanClose">×</button></div>
-    <div class="tkt-body">
-      <div class="human-form">
-        <div style="font-size:11.5px;color:var(--muted);line-height:1.7">提交后生成工单进入管理台坐席队列，坐席接单后在本会话接管服务；排队期间可撤回。</div>
-        <textarea id="humanReason" rows="3" placeholder="请简述需要人工协助的问题，例如：退款金额争议、定制商品质量问题…"></textarea>
-        <input id="humanOrder" placeholder="关联订单号（可选，如 ORD10001）">
-        <div class="acts"><button class="btn btn-no" id="humanCancel">取消</button><button class="btn btn-ok" id="humanSubmit">提交转人工</button></div>
-      </div>
-    </div>
   </div>
 </div>
 </div>
@@ -359,6 +347,7 @@ function renderMd(text){
 }
 function bindCites(root){
   root.querySelectorAll('.cite-ref, .cite[data-chunk]').forEach(btn=>btn.onclick=()=>openDoc(btn.dataset.chunk));
+  root.querySelectorAll('[data-offer]').forEach(btn=>btn.onclick=()=>requestHandoffFromOffer(btn));
 }
 async function openDoc(chunkId){
   const panel=$('#docPanel'); panel.classList.add('open'); $('#cols').classList.add('doc-open');
@@ -412,14 +401,16 @@ async function openSession(id){
   sessionId=id; localStorage.setItem(STORE_KEY,id);
   const r=await fetch(`${API}/sessions/${encodeURIComponent(id)}?user_id=${encodeURIComponent(USER)}`); const data=await r.json();
   wrap.innerHTML='';
+  shownMessageCount=0;
   let lastBtn=null;
   (data.messages||[]).forEach(m=>{
-    const el=addMsgStatic(m.role==='user'?'user':'assistant',m.content,m);
-    if(el && m.role==='assistant') lastBtn=el.querySelector('[data-trace]');
+    const el=renderPersistedMessage(m);
+    if(el && m.role==='assistant' && !el.classList.contains('human')) lastBtn=el.querySelector('[data-trace]');
   });
+  shownMessageCount=(data.messages||[]).length;
   if(lastBtn) selectTraceButton(lastBtn,lastBtn._traceEvents);
   else resetTrace();
-  loadSessions();
+  loadSessions(); refreshHandoff();
 }
 function synthTrace(msg){
   const m=(msg&&msg.meta)||{}, lat=m.latency||{};
@@ -566,7 +557,12 @@ function metaHtml(b){
     const bind=pa.user_id?`<div class="pbind">用户 ${esc(pa.user_id)} · 会话 ${esc((pa.session_id||'').slice(0,14))} · ${esc(pa.tool_name)} ${esc(JSON.stringify(pa.arguments||{}))}</div>`:'';
     pending=`<div class="pending"><div class="t">⚠ 待确认：${esc(pa.summary||pa.tool_name)}</div>${bind}<div class="acts"><button class="btn btn-ok" data-confirm="yes" data-action-id="${esc(pa.action_id)}">确认执行</button><button class="btn btn-no" data-confirm="no">取消</button></div></div>`;
   }
-  return `<div class="meta">${chips.join('')}</div>${cites}${cards}${pending}`;
+  let offer='';
+  if(b.handoff_offer && b.handoff_offer.reason){
+    const o=b.handoff_offer;
+    offer=`<div class="handoff-offer"><button class="btn-offer" data-offer="1" data-reason="${esc(o.reason)}" data-category="${esc(o.category)}" data-trigger="${esc(o.trigger)}" data-order="${esc(o.related_order_id||'')}">${esc(o.label||'转人工客服')} →</button></div>`;
+  }
+  return `<div class="meta">${chips.join('')}</div>${cites}${cards}${pending}${offer}`;
 }
 async function ask(message,confirmId){
   if(busy) return;
@@ -605,13 +601,14 @@ async function ask(message,confirmId){
             if(yes) ask('确认',btn.dataset.actionId||null);
             else addMsg('user','取消');
           });
-          loadSessions(); loadTickets();
+          loadSessions(); refreshHandoff();
+          shownMessageCount+=2;
         }
-        if(ev.event==='done'){ refreshHandoffBar(); }
+        if(ev.event==='done'){ refreshHandoff(); }
       }
     }
   }catch(e){ bubble.innerHTML=`<span style="color:var(--rose)">请求失败：${esc(e.message)}</span>`; }
-  finally{ busy=false; sendBtn.disabled=false; input.focus(); scroll(); }
+  finally{ busy=false; sendBtn.disabled=false; input.focus(); scroll(); syncMessages(); }
 }
 function submit(){ const text=input.value.trim(); if(!text||busy) return; input.value=''; input.style.height='38px'; ask(text,null); }
 sendBtn.onclick=submit;
@@ -620,9 +617,9 @@ input.addEventListener('input',()=>{ input.style.height='auto'; input.style.heig
 function bindQuick(){ document.querySelectorAll('.qcard').forEach(c=>c.onclick=()=>ask(c.dataset.q,null)); }
 bindQuick();
 $('#newBtn').onclick=()=>{
-  sessionId=null; localStorage.removeItem(STORE_KEY);
-  wrap.innerHTML='<div class="empty" id="empty"><div class="logo-lg"><img src="/favicon.png" alt=""></div><h1>新会话已开始</h1><p>输入问题继续，或点下方快捷问题。</p><div class="quick"><button class="qcard" data-q="定制马克杯过了7天但是有质量问题能退吗">定制商品退货问题<small>多跳检索</small></button><button class="qcard" data-q="取消订单ORD10003">取消订单 ORD10003<small>用户确认</small></button></div></div>';
-  bindQuick(); resetTrace(); loadSessions(); refreshHandoffBar(); input.focus();
+  sessionId=null; localStorage.removeItem(STORE_KEY); shownMessageCount=0;
+  wrap.innerHTML='<div class="empty" id="empty"><div class="logo-lg"><img src="/favicon.png" alt=""></div><h1>有什么可以帮您？</h1><div class="quick"><button class="qcard" data-q="定制马克杯过了7天但是有质量问题能退吗">定制商品过7天有质量问题能退吗？</button><button class="qcard" data-q="取消订单ORD10003">取消订单 ORD10003</button></div></div>';
+  bindQuick(); resetTrace(); loadSessions(); refreshHandoff(); input.focus();
 };
 $('#traceToggle').onclick=()=>{
   const p=$('#tracePanel'); p.classList.toggle('hidden');
@@ -631,69 +628,129 @@ $('#traceToggle').onclick=()=>{
 };
 $('#clearTrace').onclick=()=>{ document.querySelectorAll('.trace-link.on').forEach(b=>b.classList.remove('on')); resetTrace(); };
 
-// User-facing handoff tickets: create, view own progress, cancel, confirm resolution
-const tktMask=$('#tktMask'), tktBody=$('#tktBody'), humanMask=$('#humanMask');
-let myTickets=[];
-async function loadTickets(){
+// 人工客服：对话流内状态卡片 + 坐席消息实时同步
+const tktMask=$('#tktMask'), tktBody=$('#tktBody');
+let myTickets=[], activeTicket=null, ticketStatusSeen='', shownMessageCount=0, syncTimer=null;
+
+function renderPersistedMessage(m){
+  const isHuman=m.role==='assistant' && m.meta && (m.meta.source==='human' || m.meta.role==='human');
+  const el=addMsgStatic(m.role==='user'?'user':'assistant',m.content,m);
+  if(el && isHuman){
+    el.classList.add('human');
+    el.querySelector('.avatar').textContent='人工';
+    const tr=el.querySelector('.trace-link'); if(tr) tr.remove();
+  }
+  return el;
+}
+function systemCard(html){
+  const empty=$('#empty'); if(empty) empty.remove();
+  const el=document.createElement('div'); el.className='sys-card';
+  el.innerHTML=html;
+  el.querySelectorAll('[data-sys]').forEach(btn=>btn.onclick=()=>ticketAction(btn.dataset.ticket,btn.dataset.sys));
+  wrap.appendChild(el); scroll();
+}
+function emitTicketCard(t){
+  if(!t || t.status===ticketStatusSeen) return;
+  ticketStatusSeen=t.status;
+  if(t.status==='queued'||t.status==='reopened'){
+    systemCard(`<div>已为您转接人工客服 · 排队第 ${t.position||1} 位</div><div class="sys-acts"><button data-sys="cancel" data-ticket="${esc(t.ticket_id)}">取消排队</button></div>`);
+  }else if(t.status==='claimed'){
+    systemCard(`<div>人工客服 <b>${esc(t.assignee||'值班坐席')}</b> 已接入，接下来由人工为您服务</div>`);
+  }else if(t.status==='resolved'){
+    systemCard(`<div>人工客服已结束服务${t.resolution?'：'+esc(t.resolution):''}</div><div class="sys-acts"><button class="ok" data-sys="confirm-resolve" data-ticket="${esc(t.ticket_id)}">确认已解决</button><button data-sys="reopen" data-ticket="${esc(t.ticket_id)}">还有问题</button></div>`);
+  }else if(t.status==='closed'){
+    systemCard('<div>本次人工服务已结束，已恢复智能客服</div>');
+  }else if(t.status==='cancelled'){
+    systemCard('<div>已取消人工排队，智能客服继续为您服务</div>');
+  }
+}
+async function syncMessages(){
+  if(!sessionId) return;
+  try{
+    const r=await fetch(`${API}/sessions/${encodeURIComponent(sessionId)}?user_id=${encodeURIComponent(USER)}`);
+    if(!r.ok) return;
+    const msgs=(await r.json()).messages||[];
+    if(msgs.length<=shownMessageCount) return;
+    msgs.slice(shownMessageCount).forEach(renderPersistedMessage);
+    shownMessageCount=msgs.length;
+  }catch(e){}
+}
+function renderTicketList(){
+  if(!tktMask.classList.contains('open')) return;
+  if(!myTickets.length){ tktBody.innerHTML='<div style="color:var(--dim);font-size:12px;text-align:center;margin-top:40px">暂无服务记录</div>'; return; }
+  tktBody.innerHTML=myTickets.map(t=>`<div class="tkt-item" data-ticket="${esc(t.ticket_id)}"><div class="r1"><b>${esc(t.reason)}</b><span class="tkt-status ${esc(t.status)}">${esc(t.status_label||t.status)}</span></div><div class="r2">${esc(t.assignee||'智能客服转入')} · ${nowStr(t.created_at)}${t.resolution?' · '+esc(t.resolution):''}</div></div>`).join('');
+  tktBody.querySelectorAll('.tkt-item').forEach(el=>el.onclick=()=>openTicket(el.dataset.ticket));
+}
+async function refreshHandoff(){
   try{
     const r=await fetch(API+'/tickets?user_id='+encodeURIComponent(USER));
+    if(!r.ok) return;
     myTickets=await r.json();
     const active=myTickets.filter(t=>['queued','claimed','reopened','resolved'].includes(t.status));
     $('#tktCount').textContent=String(active.length);
-    refreshHandoffBar();
-    if(!tktMask.classList.contains('open')) return;
-    if(!myTickets.length){ tktBody.innerHTML='<div style="color:var(--dim);font-size:12px;text-align:center;margin-top:40px">暂无工单<br>点击「转人工」或说明需要人工协助，即可生成工单进入坐席队列。</div>'; return; }
-    tktBody.innerHTML=myTickets.map(t=>`<div class="tkt-item" data-ticket="${esc(t.ticket_id)}"><div class="r1"><b>${esc(t.reason)}</b><span class="tkt-status ${esc(t.status)}">${esc(t.status_label||t.status)}</span></div><div class="r2">${esc(t.ticket_id)} · ${esc(t.category_label||t.category)} · ${esc(t.queue_label||t.queue)}${t.position?` · 第 ${t.position} 位`:''}${t.assignee?` · ${esc(t.assignee)}`:''} · ${nowStr(t.created_at)}</div></div>`).join('');
-    tktBody.querySelectorAll('.tkt-item').forEach(el=>el.onclick=()=>openTicket(el.dataset.ticket));
-  }catch(e){ tktBody.innerHTML='<div style="color:var(--rose);font-size:12px">加载失败</div>'; }
-}
-function refreshHandoffBar(){
-  const bar=$('#handoffBar'), text=$('#handoffBarText'), acts=$('#handoffBarActs');
-  const t=myTickets.find(x=>x.session_id===sessionId && ['queued','claimed','reopened','resolved'].includes(x.status));
-  if(!t){ bar.classList.remove('show'); return; }
-  text.textContent=`${t.status_label||t.status} · 工单 ${t.ticket_id}${t.position?`（排队第 ${t.position} 位）`:''}${t.assignee?` · 坐席 ${t.assignee}`:''}`;
-  acts.innerHTML=`${['queued','reopened'].includes(t.status)?'<button data-act="cancel">撤回工单</button>':''}${t.status==='resolved'?'<button data-act="confirm">确认已解决</button>':''}`;
-  acts.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>ticketAction(t.ticket_id,b.dataset.act));
-  bar.classList.add('show');
+    const cur=active.find(t=>t.session_id===sessionId);
+    activeTicket=null;
+    if(cur){
+      const d=await fetch(API+'/tickets/'+encodeURIComponent(cur.ticket_id)+'?user_id='+encodeURIComponent(USER));
+      activeTicket=d.ok?await d.json():cur;
+      emitTicketCard(activeTicket);
+      $('#tktCount').parentElement.style.color='var(--amber)';
+      $('#input').placeholder=activeTicket.status==='claimed'?'人工客服正在为您服务，输入消息将直接发送给坐席…':activeTicket.status==='resolved'?'请确认本次人工服务是否已解决…':'人工客服排队中…';
+      if(!syncTimer) syncTimer=setInterval(async()=>{ await refreshHandoff(); await syncMessages(); },3000);
+    }else{
+      ticketStatusSeen='';
+      $('#tktCount').parentElement.style.color='';
+      $('#input').placeholder='输入您的问题，回车发送（Shift+Enter 换行）…';
+      if(syncTimer){ clearInterval(syncTimer); syncTimer=null; }
+    }
+    renderTicketList();
+  }catch(e){}
 }
 async function ticketAction(id,act){
-  const path=act==='cancel'?'/cancel':'/confirm-resolve';
+  const path={cancel:'/cancel','confirm-resolve':'/confirm-resolve',reopen:'/reopen'}[act];
+  if(!path) return;
   try{
     const r=await fetch(API+'/tickets/'+encodeURIComponent(id)+path,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    await loadTickets();
+    const t=await r.json();
+    emitTicketCard(t);
+    await refreshHandoff();
     if(tktMask.classList.contains('open')) openTicket(id);
   }catch(e){ alert('操作失败：'+e.message); }
 }
 async function openTicket(id){
   try{
     const r=await fetch(API+'/tickets/'+encodeURIComponent(id)+'?user_id='+encodeURIComponent(USER)); const t=await r.json();
-    const rows=[['工单号',t.ticket_id],['状态',t.status_label||t.status],['分类',t.category_label||t.category],['队列',t.queue_label||t.queue],['优先级',t.priority_label||t.priority],['排队位次',t.position||'-'],['接单坐席',t.assignee||'待接单'],['原因',t.reason],['处理结论',t.resolution||'暂无'],['创建时间',nowStr(t.created_at)]];
-    const acts=`${['queued','reopened'].includes(t.status)?'<button class="btn btn-no" data-act="cancel">撤回工单</button>':''}${t.status==='resolved'?'<button class="btn btn-ok" data-act="confirm">确认已解决</button>':''}`;
+    const rows=[['状态',t.status_label||t.status],['接单坐席',t.assignee||'待接单'],['问题',t.reason],['处理结论',t.resolution||'暂无'],['时间',nowStr(t.created_at)]];
+    const acts=`${['queued','reopened'].includes(t.status)?'<button class="btn btn-no" data-act="cancel">取消排队</button>':''}${t.status==='resolved'?'<button class="btn btn-ok" data-act="confirm-resolve">确认已解决</button><button class="btn btn-no" data-act="reopen">还有问题</button>':''}`;
     tktBody.innerHTML=`<div class="tkt-detail">${rows.map(([k,v])=>`<div class="row"><span>${k}</span><div>${esc(v)}</div></div>`).join('')}${acts?`<div class="tkt-acts">${acts}</div>`:''}</div><button class="btn btn-no" id="tktBack">返回列表</button>`;
     tktBody.querySelectorAll('[data-act]').forEach(btn=>btn.onclick=()=>ticketAction(id,btn.dataset.act));
-    $('#tktBack').onclick=loadTickets;
+    $('#tktBack').onclick=renderTicketList;
   }catch(e){ tktBody.innerHTML='<div style="color:var(--rose);font-size:12px">加载失败</div>'; }
 }
-$('#tktToggle').onclick=()=>{ tktMask.classList.toggle('open'); loadTickets(); };
+$('#tktToggle').onclick=()=>{ tktMask.classList.toggle('open'); renderTicketList(); };
 $('#tktClose').onclick=()=>tktMask.classList.remove('open');
 tktMask.onclick=e=>{ if(e.target===tktMask) tktMask.classList.remove('open'); };
-$('#humanBtn').onclick=()=>{ humanMask.classList.add('open'); $('#humanReason').focus(); };
-$('#humanClose').onclick=$('#humanCancel').onclick=()=>humanMask.classList.remove('open');
-humanMask.onclick=e=>{ if(e.target===humanMask) humanMask.classList.remove('open'); };
-$('#humanSubmit').onclick=async()=>{
-  const reason=$('#humanReason').value.trim(), order=$('#humanOrder').value.trim();
-  if(!reason){ alert('请简述需要人工协助的问题'); return; }
+async function requestHandoffFromOffer(btn){
+  if(btn.disabled) return;
+  btn.disabled=true;
   try{
-    const r=await fetch(API+'/tickets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({reason,session_id:sessionId||'',related_order_id:order,user_id:USER})});
+    const r=await fetch(API+'/tickets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+      reason:btn.dataset.reason||'需要人工协助',
+      category:btn.dataset.category||'other',
+      trigger:btn.dataset.trigger||'user_request',
+      related_order_id:btn.dataset.order||'',
+      session_id:sessionId||'',
+      user_id:USER
+    })});
     const t=await r.json();
     if(!r.ok) throw new Error(t.detail||'HTTP '+r.status);
-    humanMask.classList.remove('open'); $('#humanReason').value=''; $('#humanOrder').value='';
-    addMsg('assistant',`<div style="font-size:12.5px;line-height:1.7"><b>人工工单 ${esc(t.ticket_id)}</b><br>${t.deduped?'当前会话已有在途工单，无需重复提交。':`已进入坐席队列（第 ${t.position} 位），坐席接单后将在本会话接管服务。`}<br><span style="color:var(--muted)">${esc(t.status_label)} · ${esc(t.queue_label)} · ${esc(t.reason)}</span></div>`);
-    await loadTickets(); scroll();
-  }catch(e){ alert('提交失败：'+e.message); }
-};
-loadTickets();
+    if(t.session_id){ sessionId=t.session_id; localStorage.setItem(STORE_KEY,sessionId); }
+    activeTicket=t; emitTicketCard(t);
+    await refreshHandoff(); scroll();
+  }catch(e){ btn.disabled=false; alert('转接失败：'+e.message); }
+}
+refreshHandoff();
 
 // Draggable column widths (persisted in localStorage).
 const COLS=$('#cols');

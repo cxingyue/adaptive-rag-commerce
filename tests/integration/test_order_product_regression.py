@@ -276,10 +276,9 @@ def test_e2e_policy_and_handoff_offline(client: TestClient) -> None:
 
     h = _chat(client, "我要转人工处理退款争议", session_id="reg_s02")
     assert h.status_code == 200
-    assert any(
-        c["tool"] == "escalate_to_human" and c["success"] and c.get("ticket_id")
-        for c in _calls(_assistant_trace(client, "reg_s02"))
-    )
+    offer = h.json().get("handoff_offer")
+    assert offer is not None and offer["trigger"] == "user_request"
+    assert offer["category"] == "refund_dispute"
 
 
 def test_e2e_hitl_short_circuit_and_isolation(client: TestClient) -> None:
